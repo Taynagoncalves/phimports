@@ -292,6 +292,18 @@ App.aoIniciar(async () => {
             <label for="mov-variacao">Variação (tamanho / cor) <span class="obrigatorio" aria-hidden="true">*</span></label>
             <select class="select" id="mov-variacao" name="sku" required disabled><option value="">Escolha um produto primeiro</option></select>
           </div>
+          <div class="mov-novo" id="mov-novo" hidden>
+            <div class="campo">
+              <label for="mov-novo-tam">Tamanho novo</label>
+              <select class="select" id="mov-novo-tam"></select>
+              <input class="input mt-2" id="mov-novo-tam-outro" maxlength="8" placeholder="Ex.: XG, Único, 34" hidden aria-label="Outro tamanho">
+            </div>
+            <div class="campo">
+              <label for="mov-novo-cor">Cor</label>
+              <select class="select" id="mov-novo-cor"></select>
+            </div>
+            <p class="ajuda mov-novo-ajuda">A variação é criada no produto com código de barras próprio e já entra com a quantidade abaixo.</p>
+          </div>
           <div class="campo">
             <label for="mov-qtd" id="rot-qtd">Quantidade a adicionar</label>
             <input class="input" id="mov-qtd" name="quantidade" type="number" min="0" inputmode="numeric" required placeholder="0">
@@ -347,17 +359,39 @@ App.aoIniciar(async () => {
         : `Estoque atual: <strong>${v.estoque}</strong> → novo estoque: <strong>${novo}</strong>`;
     }
 
-    f.querySelectorAll('[data-tipo]').forEach((b) => b.addEventListener('click', () => { tipo = b.dataset.tipo; atualizarTipo(); }));
+    f.querySelectorAll('[data-tipo]').forEach((b) => b.addEventListener('click', () => { tipo = b.dataset.tipo; atualizarTipo(); if (selProduto.value) desenharVariacoes(); }));
 
-    selProduto.addEventListener('change', () => {
+    const NOVA = '__nova';
+    const blocoNovo = f.querySelector('#mov-novo');
+    const selNovoTam = f.querySelector('#mov-novo-tam');
+    const inpNovoTam = f.querySelector('#mov-novo-tam-outro');
+    const selNovoCor = f.querySelector('#mov-novo-cor');
+    function desenharVariacoes() {
       const p = produtos.find((x) => x.id === selProduto.value);
+      const atual = selVariacao.value;
       selVariacao.disabled = !p;
       selVariacao.innerHTML = p
         ? '<option value="">Selecione…</option>' + p.variacoes.map((v) => `<option value="${App.escapeHtml(v.sku)}">${App.escapeHtml(v.tamanho)} / ${App.escapeHtml(v.cor)} — ${v.estoque} em estoque</option>`).join('')
+          + (tipo === 'entrada' && App.pode('gerenciar-produtos') ? `<option value="${NOVA}">+ Novo tamanho ou cor…</option>` : '')
         : '<option value="">Escolha um produto primeiro</option>';
-      atualizarPrevia();
-    });
-    selVariacao.addEventListener('change', atualizarPrevia);
+      if ([...selVariacao.options].some((o) => o.value === atual)) selVariacao.value = atual;
+      mostrarNovo();
+    }
+    async function mostrarNovo() {
+      const ligado = selVariacao.value === NOVA;
+      blocoNovo.hidden = !ligado;
+      if (!ligado || selNovoTam.options.length) return;
+      const [tams, cores] = await Promise.all([Data.listarTamanhos(), Data.listarCores()]);
+      const p = produtos.find((x) => x.id === selProduto.value);
+      const coresDoProduto = [...new Set((p ? p.variacoes : []).map((v) => v.cor))];
+      selNovoTam.innerHTML = '<option value="">Selecione…</option>' + tams.map((t) => `<option>${App.escapeHtml(t)}</option>`).join('') + '<option value="__outro">Outro…</option>';
+      const outrasCores = cores.map((c) => c.nome).filter((n) => String(n || '').trim() && !coresDoProduto.includes(n));
+      selNovoCor.innerHTML = (coresDoProduto.length ? `<optgroup label="Cores deste produto">${coresDoProduto.map((c) => `<option>${App.escapeHtml(c)}</option>`).join('')}</optgroup>` : '')
+        + `<optgroup label="Outras cores">${outrasCores.map((c) => `<option>${App.escapeHtml(c)}</option>`).join('')}</optgroup>`;
+    }
+    selNovoTam.addEventListener('change', () => { inpNovoTam.hidden = selNovoTam.value !== '__outro'; if (!inpNovoTam.hidden) inpNovoTam.focus(); });
+    selProduto.addEventListener('change', () => { selNovoTam.innerHTML = ''; selVariacao.value = ''; desenharVariacoes(); atualizarPrevia(); });
+    selVariacao.addEventListener('change', () => { mostrarNovo(); atualizarPrevia(); });
     inputQtd.addEventListener('input', atualizarPrevia);
     atualizarTipo();
     if (produtoInicial) {
@@ -371,6 +405,7 @@ App.aoIniciar(async () => {
       const dados = App.lerFormulario(f);
       botao.disabled = true;
       try {
+        if (dados.sku === NOVA) dados.sku = await criarVariacaoNova(dados.produtoId);
         await Data.registrarMovimentacao({ ...dados, tipo, quantidade: parseInt(dados.quantidade, 10) });
         fechar();
         App.toast('Movimentação registrada!');
@@ -382,6 +417,46 @@ App.aoIniciar(async () => {
         botao.disabled = false;
       }
     }
+  }
+
+  /* ---------- Tamanho/cor novo vindo na entrada de mercadoria ---------- */
+  const siglaTxt = (t, n = 3) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]/g, '').slice(0, n).toUpperCase();
+  function siglaCor(cor) {
+    const partes = String(cor).normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[\s-]+/).filter(Boolean);
+    return partes.length < 2 ? siglaTxt(cor) : (siglaTxt(partes[0], 1) + siglaTxt(partes[partes.length - 1], 2));
+  }
+  function codigoBarras() {
+    let base = '789';
+    for (let i = 0; i < 9; i++) base += Math.floor(Math.random() * 10);
+    const soma = base.split('').reduce((a, n, i) => a + Number(n) * (i % 2 === 0 ? 1 : 3), 0);
+    return base + ((10 - (soma % 10)) % 10);
+  }
+  /** Cria a variação (tamanho + cor) no produto e devolve o SKU dela */
+  async function criarVariacaoNova(produtoId) {
+    const m = document.getElementById('form-mov');
+    const tamSel = m.querySelector('#mov-novo-tam').value;
+    const tamanho = (tamSel === '__outro' ? m.querySelector('#mov-novo-tam-outro').value : tamSel).trim().toUpperCase().replace(/^UNICO$|^ÚNICO$/, 'Único');
+    const cor = m.querySelector('#mov-novo-cor').value;
+    if (!tamanho) throw new Error('Escolha o tamanho novo.');
+    if (!cor) throw new Error('Escolha a cor.');
+    const p = await Data.obterProduto(produtoId);
+    const existente = p.variacoes.find((v) => String(v.tamanho).toUpperCase() === tamanho.toUpperCase() && v.cor === cor);
+    if (existente) return existente.sku;   // já existia: só lança a entrada nela
+    if (tamSel === '__outro') { try { await Data.adicionarTamanho(tamanho); } catch (e) { /* segue */ } }
+    // Mesmo começo de código das outras variações da peça (ex.: SPQ-…); se já existir em outro produto, numera
+    const pref = (String((p.variacoes[0] || {}).sku || '').split('-')[0] || siglaTxt(p.nome, 3)).replace(/\d+$/, '') || 'PRD';
+    const resto = `${tamanho}-${siglaCor(cor)}`;
+    let sku = `${pref}-${resto}`;
+    for (let k = 2; k < 100; k++) {
+      const achado = await Data.buscarPorCodigo(sku);
+      if (!achado || achado.produto.id === p.id && !p.variacoes.some((v) => v.sku === sku)) break;
+      sku = `${pref}${k}-${resto}`;
+    }
+    p.variacoes.push({ tamanho, cor, sku, codigoBarras: codigoBarras(), estoque: 0 });
+    await Data.salvarProduto(p);
+    produtos = await Data.listarProdutos();
+    App.toast(`Tamanho ${tamanho} / ${cor} criado no produto.`);
+    return sku;
   }
 
   /* ==================================================================
