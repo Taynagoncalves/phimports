@@ -66,14 +66,15 @@
       { id: 'fornecedores', texto: 'Fornecedores', icone: 'truck', href: 'fornecedores.html' }
     ] },
     { grupo: '', itens: [
-      { id: 'configuracoes', texto: 'Configurações', icone: 'settings', href: 'configuracoes.html' }
+      { id: 'configuracoes', texto: 'Configurações', icone: 'settings', href: 'configuracoes.html' },
+      { id: 'treino', texto: 'Modo treino', icone: 'flask-conical', href: 'treino.html' }
     ] }
   ];
 
   /* ---------- Permissões por perfil ----------
      Dono: tudo. Vendedor: vender, operar o caixa, trocas, clientes e consultas.
      As mesmas regras são conferidas em data.js (e, no Firebase, nas Security Rules). */
-  const PAGINAS_VENDEDOR = ['dashboard', 'pdv', 'pedidos', 'caixa', 'vendas', 'trocas', 'notas', 'produtos', 'estoque', 'etiquetas', 'clientes'];
+  const PAGINAS_VENDEDOR = ['dashboard', 'pdv', 'pedidos', 'caixa', 'vendas', 'trocas', 'notas', 'produtos', 'estoque', 'etiquetas', 'clientes', 'treino'];
   const ACOES_DONO = [
     'gerenciar-produtos',   // cadastrar, editar, excluir produtos
     'movimentar-estoque',   // entrada, ajuste, saída, entrada de nota em lote
@@ -906,12 +907,32 @@
     window.addEventListener('dados-alterados', () => atualizarPedidosMenu(true));
 
     document.getElementById('btn-sair').addEventListener('click', async () => {
+      if (Data.modoTreino) { sairDoTreino(); return; }
       await Data.sair();
       try { localStorage.removeItem(CHAVE_CASCA); } catch (e) { /* ignora */ }
       location.href = '../index.html';
     });
 
     aplicarMarcaLoja(loja);
+    if (Data.modoTreino) mostrarFaixaTreino();
+  }
+
+  /* ---------- Modo treino: faixa em todas as telas ---------- */
+  function sairDoTreino() {
+    Data.sairTreino();
+    try { localStorage.removeItem(CHAVE_CASCA); } catch (e) { /* ignora */ }
+    location.href = 'treino.html';
+  }
+  function mostrarFaixaTreino() {
+    document.body.classList.add('modo-treino');
+    if (document.getElementById('faixa-treino')) return;
+    const f = document.createElement('div');
+    f.id = 'faixa-treino';
+    f.className = 'faixa-treino';
+    f.innerHTML = `${icone('flask-conical')}<span><strong>Modo treino</strong> · tudo aqui é de teste e não entra nos dados reais</span><button type="button" id="btn-sair-treino">Sair do treino</button>`;
+    document.body.appendChild(f);
+    f.querySelector('#btn-sair-treino').addEventListener('click', sairDoTreino);
+    icones();
   }
 
   /* ==================================================================

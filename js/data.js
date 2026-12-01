@@ -17,15 +17,19 @@
 (function () {
   'use strict';
 
-  const CHAVE_DB = 'gestaoloja:db:v1';
-  const CHAVE_SESSAO = 'gestaoloja:sessao';
+  /* Modo treino: o sistema inteiro roda com dados de teste guardados só neste
+     navegador (gaveta separada). Nada vai para o Firebase nem mexe nos dados reais. */
+  const CHAVE_TREINO = 'gestaoloja:treino';
+  const TREINO = (() => { try { return localStorage.getItem(CHAVE_TREINO) === '1'; } catch (e) { return false; } })();
+  const CHAVE_DB = TREINO ? 'gestaoloja:db:treino' : 'gestaoloja:db:v1';
+  const CHAVE_SESSAO = TREINO ? 'gestaoloja:sessao:treino' : 'gestaoloja:sessao';
 
   /* ------------------------------------------------------------------
      Infra interna do mock (some quando migrar para o Firebase)
      ------------------------------------------------------------------ */
 
   // Modo nuvem só com configuração preenchida e o SDK do Firebase carregado
-  const CONFIG = window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.apiKey ? window.FIREBASE_CONFIG : null;
+  const CONFIG = !TREINO && window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.apiKey ? window.FIREBASE_CONFIG : null;
   const MODO = CONFIG ? 'nuvem' : 'local'; // com configuração, nunca cai para os dados de exemplo
 
   // No Firestore: um documento por registro nestas coleções…
@@ -44,6 +48,10 @@
   }
 
   function carregarBanco() {
+    if (TREINO) {
+      try { const salvo = localStorage.getItem(CHAVE_DB); if (salvo) { const b = JSON.parse(salvo); COLECOES.forEach((c) => { if (!Array.isArray(b[c])) b[c] = []; }); return b; } } catch (e) { /* recria */ }
+      return bancoTreino();
+    }
     try {
       const salvo = localStorage.getItem(CHAVE_DB);
       if (salvo) {
@@ -74,6 +82,32 @@
     b.cores = clonar(m.cores);
     b.tamanhos = clonar(m.tamanhos);
     b.categorias = clonar(m.categorias);
+    return b;
+  }
+
+  /** Banco do treino: a cara da loja real (nome, logo, impressão) + 1 produto de teste */
+  function bancoTreino() {
+    let loja = {}; let usuario = null;
+    try { loja = JSON.parse(localStorage.getItem('gestaoloja:treino:loja') || '{}'); } catch (e) { /* ignora */ }
+    try { usuario = JSON.parse(localStorage.getItem('gestaoloja:treino:usuario') || 'null'); } catch (e) { /* ignora */ }
+    const b = bancoBase(loja.nome || 'PH Imports');
+    // Sem nota fiscal no treino (nada de emitir NFC-e de verdade)
+    b.loja = { ...b.loja, ...loja, emitirNota: false };
+    delete b.loja.catalogo;
+    if (Array.isArray(loja.coresSalvas) && loja.coresSalvas.length) b.cores = loja.coresSalvas;
+    delete b.loja.coresSalvas;
+    const u = usuario || { id: 'treino', nome: 'Treino', email: 'treino@loja', perfil: 'dono' };
+    b.usuarios = [{ id: u.id, nome: u.nome, email: u.email, perfil: u.perfil || 'dono', ativo: true, comissao: 0 }];
+    const ean = (base) => { const s = base.split('').reduce((a, n, i) => a + Number(n) * (i % 2 === 0 ? 1 : 3), 0); return base + ((10 - (s % 10)) % 10); };
+    const agora = new Date().toISOString();
+    b.produtos = [{
+      id: 'treino-p1', nome: 'Camiseta de Teste', marca: 'Treino', categoria: 'Camisetas', colecao: '',
+      descricao: 'Produto de teste do modo treino.', custo: 40, preco: 99.9, estoqueMinimo: 2, foto: '', fotosExtras: [], fotosCores: {},
+      criadoEm: agora, recolorFoto: false,
+      variacoes: [['P', '000000000001'], ['M', '000000000002'], ['G', '000000000003']].map(([t, n]) => ({
+        tamanho: t, cor: 'Preto', sku: `TESTE-${t}-PRE`, codigoBarras: ean('789' + n.slice(3)), estoque: 10
+      }))
+    }];
     return b;
   }
 
@@ -3153,7 +3187,22 @@
   /* ---------- API pública ---------- */
   window.Data = {
     // Modo ('nuvem' | 'local') e carregamento
-    modo: MODO, pronto,
+    modo: MODO, pronto, modoTreino: TREINO,
+    /** Entra no modo treino copiando só a "cara" da loja (nome, logo, impressão) */
+    entrarTreino(usuario, loja, cores) {
+      const lojaTreino = { ...(loja || {}) };
+      delete lojaTreino.catalogo;
+      if (Array.isArray(cores)) lojaTreino.coresSalvas = cores;
+      localStorage.setItem('gestaoloja:treino:loja', JSON.stringify(lojaTreino));
+      const u = { id: 'treino-' + String((usuario && usuario.id) || 'u').slice(0, 12), nome: (usuario && usuario.nome) || 'Treino', email: (usuario && usuario.email) || '', perfil: (usuario && usuario.perfil) === 'vendedor' ? 'vendedor' : 'dono' };
+      localStorage.setItem('gestaoloja:treino:usuario', JSON.stringify(u));
+      localStorage.setItem('gestaoloja:sessao:treino', JSON.stringify(u));
+      localStorage.setItem(CHAVE_TREINO, '1');
+    },
+    /** Sai do modo treino (os dados de teste ficam guardados para a próxima vez) */
+    sairTreino() { localStorage.removeItem(CHAVE_TREINO); },
+    /** Apaga os dados de teste e recomeça com o produto de teste */
+    recomecarTreino() { localStorage.removeItem('gestaoloja:db:treino'); localStorage.removeItem('gestaoloja:catalogo'); },
     // Autenticação
     entrar, sair, usuarioAtual, recuperarSenha, criarLoja, trocarSenha,
     // Painel do suporte (super admin)

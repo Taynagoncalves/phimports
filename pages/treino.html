@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/png" href="../img/favicon.png">
+  <link rel="manifest" href="app.webmanifest">
+  <link rel="apple-touch-icon" href="../img/app-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="PH Imports">
+  <meta name="theme-color" content="#18181B">
+  <title>Modo treino</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Tema claro/escuro antes de desenhar a página (evita piscar) -->
+  <script>try{var t=localStorage.getItem("gestaoloja:tema");document.documentElement.dataset.tema=t||(matchMedia("(prefers-color-scheme: dark)").matches?"escuro":"claro");}catch(e){}try{if(localStorage.getItem("gestaoloja:menu")==="recolhido")document.documentElement.classList.add("menu-recolhido");}catch(e){}try{var c=localStorage.getItem("gestaoloja:corcss");if(c){var s=document.createElement("style");s.id="cor-marca";s.textContent=c;document.head.appendChild(s);}}catch(e){}</script>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/components.css">
+  <link rel="stylesheet" href="../css/layout.css">
+</head>
+<body data-pagina="treino" data-titulo="Modo treino">
+  <a class="pular-conteudo" href="#conteudo">Pular para o conteúdo</a>
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+  <div class="app">
+    <aside class="sidebar" id="sidebar"></aside>
+    <div class="main">
+      <header class="topbar" id="topbar"></header>
+
+      <main class="conteudo" id="conteudo" tabindex="-1">
+        <div class="tr">
+          <section class="tr-hero" id="tr-hero">
+            <span class="tr-icone"><i data-lucide="flask-conical"></i></span>
+            <div class="tr-hero-texto">
+              <h1>Modo treino</h1>
+              <p id="tr-situacao">Teste o sistema à vontade: cadastre, imprima etiqueta, venda, imprima recibo. <strong>Nada entra nos dados reais.</strong></p>
+            </div>
+            <div class="tr-hero-acoes" id="tr-acoes"></div>
+          </section>
+
+          <div class="tr-grade">
+            <section class="tr-bloco">
+              <h2>Como funciona</h2>
+              <ul class="tr-lista">
+                <li><i data-lucide="shield-check"></i><span><strong>Separado dos dados reais.</strong> No treino, o sistema usa uma gaveta de teste guardada só neste computador. Vendas, estoque, clientes e caixa de verdade não mudam.</span></li>
+                <li><i data-lucide="store"></i><span><strong>Com a cara da sua loja.</strong> Nome, logo, endereço e as opções de impressão são copiados da loja, então a etiqueta e o recibo saem iguais aos de verdade.</span></li>
+                <li><i data-lucide="shirt"></i><span><strong>Começa com 1 produto de teste:</strong> “Camiseta de Teste”, preta, tamanhos P, M e G, 10 peças de cada, R$ 99,90.</span></li>
+                <li><i data-lucide="flask-conical"></i><span><strong>Fácil de saber onde você está.</strong> Enquanto o treino estiver ligado, aparece uma faixa laranja <em>Modo treino</em> em todas as telas.</span></li>
+                <li><i data-lucide="file-x"></i><span><strong>Sem nota fiscal e sem catálogo real.</strong> No treino não se emite NFC-e, e o catálogo das clientes não é alterado.</span></li>
+              </ul>
+            </section>
+
+            <section class="tr-bloco">
+              <h2>Roteiro de teste</h2>
+              <ol class="tr-passos">
+                <li><a href="produtos.html"><span>1</span><div><strong>Veja o produto de teste</strong><small>Produtos → Camiseta de Teste (ou cadastre outro)</small></div><i data-lucide="chevron-right"></i></a></li>
+                <li><a href="etiquetas.html?produto=treino-p1"><span>2</span><div><strong>Imprima a etiqueta</strong><small>Etiquetas → escolha o tamanho e imprima</small></div><i data-lucide="chevron-right"></i></a></li>
+                <li><a href="pdv.html"><span>3</span><div><strong>Faça uma venda</strong><small>Frente de caixa → bipe a etiqueta ou digite TESTE-M-PRE</small></div><i data-lucide="chevron-right"></i></a></li>
+                <li><a href="vendas.html"><span>4</span><div><strong>Imprima o recibo</strong><small>Ao finalizar, ou em Vendas → abrir a venda → Imprimir</small></div><i data-lucide="chevron-right"></i></a></li>
+                <li><a href="trocas.html"><span>5</span><div><strong>Teste uma troca</strong><small>Trocas → busque a venda de teste</small></div><i data-lucide="chevron-right"></i></a></li>
+              </ol>
+              <p class="tr-obs" id="tr-obs-fora">Entre no modo treino para os atalhos acima abrirem as telas de teste.</p>
+            </section>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <!-- Firebase (login e banco de dados na nuvem) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="../js/firebase-config.js"></script>
+  <script src="../js/cloudinary-config.js"></script>
+  <script src="../js/mock-data.js"></script>
+  <script src="../js/data.js"></script>
+  <script src="../js/app.js"></script>
+  <script src="../js/treino.js"></script>
+</body>
+</html>
