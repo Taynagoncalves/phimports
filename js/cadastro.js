@@ -249,6 +249,7 @@ window.Cadastro = {
       /* ---------- Eventos ---------- */
       document.getElementById('btn-novo').addEventListener('click', () => abrirFormulario());
       inputBusca.addEventListener('input', App.debounce(() => { pagina = 1; carregar(); }, 250));
+      window.addEventListener('dados-alterados', () => carregar());
       await carregar();
     });
   }

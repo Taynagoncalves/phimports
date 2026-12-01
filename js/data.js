@@ -1740,6 +1740,30 @@
    * cancela a NFC-e (simulado) e, se a venda era de um caixa já fechado,
    * registra a saída do dinheiro no caixa aberto.
    */
+  /**
+   * Liga ao cadastro do cliente uma compra feita antes de ele ser cadastrado.
+   * Só vale para venda sem cliente e não cancelada. Com o programa de pontos
+   * ligado, a compra passa a dar pontos (pela regra de hoje).
+   */
+  function vincularVendaCliente(vendaId, clienteId) {
+    const v = db.vendas.find((x) => x.id === vendaId);
+    if (!v) return falhar('Venda não encontrada.');
+    if (v.status === 'cancelada') return falhar(`A venda #${v.numero} está cancelada.`);
+    if (v.clienteId) return falhar(`A venda #${v.numero} já tem cliente.`);
+    const cli = db.clientes.find((c) => c.id === clienteId);
+    if (!cli) return falhar('Cliente não encontrado.');
+    v.clienteId = cli.id;
+    v.clienteNomeAvulso = '';
+    v.vinculadaEm = new Date().toISOString();
+    v.vinculadaPor = usuarioLogado().nome || '';
+    const regraP = regraPontos();
+    if (regraP && !v.pontos) {
+      v.pontos = { reaisPorPonto: regraP.reaisPorPonto, porVez: regraP.pontosPorVez, valorPonto: regraP.valorPonto, usados: 0, valorUsado: 0, mult: 1, bonus: 0 };
+    }
+    persistir();
+    return responder({ numero: v.numero, pontos: v.pontos ? pontosGanhosDa(v) : 0 });
+  }
+
   function cancelarVenda(vendaId, motivo) {
     const negado = exigirDono('cancelar vendas'); if (negado) return negado;
     const venda = db.vendas.find((v) => v.id === vendaId);
@@ -3226,7 +3250,7 @@
     // Entrada de mercadoria em lote (nota do fornecedor)
     registrarEntradaLote, listarEntradas,
     // Vendas
-    listarVendas, obterVenda, registrarVenda, registrarDevolucao, cancelarVenda,
+    listarVendas, obterVenda, registrarVenda, registrarDevolucao, cancelarVenda, vincularVendaCliente,
     // Vale-troca (crédito do cliente)
     listarCreditos, obterCreditoPorCodigo, resumoPontos, painelPontos, ajustarPontos,
     listarPedidos, obterPedido, atualizarPedido, resumoPedidos, reservasPorSku: (excluir) => responder(reservasPorSku(excluir)), publicarCatalogo, linkCatalogo,

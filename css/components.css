@@ -2528,3 +2528,20 @@ button.pd-kpi:hover { border-color: var(--cor-borda-forte); box-shadow: 0 8px 22
 .mov-novo[hidden] { display: none; }
 .mov-novo-ajuda { grid-column: 1 / -1; margin: 0; }
 @media (max-width: 520px) { .mov-novo { grid-template-columns: 1fr; } }
+
+/* Clientes: vincular compra feita antes do cadastro */
+.vc-busca { position: relative; display: block; }
+.vc-busca svg { position: absolute; left: 12px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); color: var(--cor-texto-3); pointer-events: none; }
+.vc-busca .input { padding-left: 36px; }
+.vc-lista { display: grid; gap: 8px; max-height: 52vh; overflow-y: auto; margin-top: 12px; }
+.vc-item { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--cor-borda); border-radius: 12px; cursor: pointer; transition: border-color .15s, background .15s; }
+.vc-item:hover { border-color: var(--cor-borda-forte); }
+.vc-item.marcado { border-color: var(--cor-texto); background: var(--cor-fundo); }
+.vc-item input { width: 18px; height: 18px; flex-shrink: 0; accent-color: var(--cor-texto); }
+.vc-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.vc-info strong { font-size: var(--fs-sm); }
+.vc-info small { font-size: var(--fs-xs); color: var(--cor-texto-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vc-nome { font-size: var(--fs-xs); color: var(--cor-texto-2); }
+.vc-item.parecido .vc-nome { color: var(--cor-sucesso); font-weight: 600; }
+.vc-item b { flex-shrink: 0; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.vc-vazio { padding: 28px; text-align: center; color: var(--cor-texto-3); font-size: var(--fs-sm); }
