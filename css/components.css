@@ -2571,3 +2571,53 @@ button.pd-kpi:hover { border-color: var(--cor-borda-forte); box-shadow: 0 8px 22
 .pd-end-linha { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; font-size: var(--fs-sm); }
 .pd-end-linha small { color: var(--cor-texto-3); font-size: var(--fs-xs); padding-top: 2px; }
 .pd-end-linha span { color: var(--cor-texto); overflow-wrap: anywhere; }
+
+/* ==========================================================================
+   Editor de produto — celular
+   ========================================================================== */
+.ed-secao { grid-template-columns: 190px minmax(0, 1fr); }
+.ed-secao-campos, .ed-secao-info { min-width: 0; }
+.ed .pf-ferramentas .pf-novo { max-width: 100%; }
+.ed .pf-ferramentas .pf-novo .input { min-width: 0; }
+@media (max-width: 900px) {
+  .ed-secao { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 767px) {
+  /* Sem zoom automático do iPhone ao tocar nos campos */
+  .ed .input, .ed .select, .ed .textarea { font-size: 16px; }
+
+  /* Fotos compactas: principal pequena à esquerda, "mais fotos" ao lado */
+  .ed-midia { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px 14px; align-items: start; margin-bottom: 4px; }
+  .ed .ed-upload { grid-row: span 2; width: 112px; aspect-ratio: 1 / 1; border-radius: 14px; }
+  .ed .ed-upload .ed-upload-vazio { padding: 8px; gap: 2px; }
+  .ed .ed-upload .ed-upload-vazio > span:not(.ed-upload-icone) { display: none; }
+  .ed .ed-upload .ed-upload-icone { width: 40px; height: 40px; }
+  .ed .ed-upload .ed-upload-vazio strong { margin-top: 4px; font-size: var(--fs-xs); }
+  .ed .ed-upload img { border-radius: 12px; }
+  .ed-link-perigo { grid-column: 1; margin-top: -4px; padding: 2px 0; justify-self: start; }
+  .ed .ed-midia-bloco { grid-column: 2; min-width: 0; }
+  .ed .ed-rotulo em { display: block; margin: 2px 0 0; }
+  .ed .fotos-extras { grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; }
+  .ed .fotos-cores-bloco, .ed .ed-interruptor { grid-column: 1 / -1; }
+  .ed .fotos-cores { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); }
+  .ed .ed-previa-bloco { display: none; }
+
+  /* Seções com menos respiro lateral */
+  .ed-secao { padding: 20px 16px; gap: 12px; }
+  .ed-secao-info p { font-size: var(--fs-xs); }
+
+  /* Preço: sugestão em linha que quebra bem */
+  .ed .pf-sugestao { gap: 8px; }
+  .ed .pf-sugestao .rotulo { width: 100%; }
+
+  /* Quantidades: casas menores, cor fixa à esquerda ao rolar para o lado */
+  .ed .pf-matriz-wrap { margin: 0 -16px; padding: 0 16px; }
+  .ed .pf-matriz th, .ed .pf-matriz td { padding: 5px 3px; }
+  .ed .pf-matriz td input { min-width: 44px; max-width: 54px; min-height: 40px; padding: 4px 2px; }
+  .ed .pf-matriz .pf-matriz-cor { padding-right: 8px; max-width: 120px; white-space: normal; }
+  .ed .pf-matriz .pf-matriz-cor span { font-size: var(--fs-xs); }
+  .ed .pf-matriz .pf-matriz-soma { min-width: 40px; }
+  .ed .pf-ferramentas .pf-novo .btn { padding: 0 14px; }
+  .ed .pf-linha-alerta { font-size: var(--fs-xs); }
+  .ed .pf-linha-alerta .input { width: 64px; }
+}
