@@ -412,7 +412,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--cor-destaque);
   box-shadow: var(--sombra-sm);
   transition: all var(--transicao);
 }
-.chip:hover:not(:disabled) { border-color: var(--cor-texto-3); color: var(--cor-texto); }
+/* Mouse em cima só em quem tem mouse, e nunca por cima do selecionado (no celular o último toque fica "em cima") */
+@media (hover: hover) { .chip:hover:not(:disabled):not([aria-pressed="true"]):not([aria-checked="true"]):not(.selecionado) { border-color: var(--cor-texto-3); color: var(--cor-texto); } }
 .chip[aria-pressed="true"], .chip[aria-checked="true"], .chip.selecionado {
   border-color: var(--cor-destaque);
   background: var(--cor-destaque-suave);
@@ -2296,8 +2297,8 @@ button.pd-kpi:hover { border-color: var(--cor-borda-forte); box-shadow: 0 8px 22
 /* Tamanhos e cores: botões menores; o escolhido fica preenchido */
 .pf .chips { gap: 6px; }
 .pf .chip { min-height: 34px; padding: 0 12px; border: 1px solid var(--cor-borda); background: var(--cor-superficie); font-size: var(--fs-sm); box-shadow: none; }
-.pf .chip:hover:not(:disabled) { border-color: var(--cor-borda-forte); background: var(--cor-superficie); }
-.pf .chip[aria-pressed="true"] { background: var(--cor-texto); border-color: var(--cor-texto); color: var(--cor-superficie); box-shadow: none; }
+@media (hover: hover) { .pf .chip:hover:not(:disabled):not([aria-pressed="true"]) { border-color: var(--cor-borda-forte); background: var(--cor-superficie); } }
+.pf .chip[aria-pressed="true"], .pf .chip[aria-pressed="true"]:hover, .pf .chip[aria-pressed="true"]:focus, .pf .chip[aria-pressed="true"]:active { background: var(--cor-texto); border-color: var(--cor-texto); color: var(--cor-superficie); box-shadow: none; }
 .pf .chip[aria-pressed="true"] .cor-bolinha { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .75); }
 .pf .grupo-chips + .grupo-chips { margin-top: 22px; }
 .pf .pf-atalhos button { border-style: solid; border-color: transparent; background: none; color: var(--cor-texto-3); text-decoration: underline; text-underline-offset: 3px; padding: 4px 6px; }

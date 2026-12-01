@@ -1220,6 +1220,7 @@
   /** Adiciona uma cor personalizada à paleta ({nome, hex}). */
   function adicionarCor(cor) {
     const negado = exigirDono('cadastrar cores'); if (negado) return negado;
+    cor = { ...cor, nome: String(cor.nome || '').trim() };
     if (!cor.nome) return falhar('Informe o nome da cor.');
     const existente = db.cores.find((c) => normalizar(c.nome) === normalizar(cor.nome));
     if (existente) return responder(existente);

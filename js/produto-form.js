@@ -285,6 +285,7 @@ App.aoIniciar(async () => {
       <button type="button" class="chip" data-grupo="${grupo}" data-valor="${App.escapeHtml(valor)}" aria-pressed="${selecionados[grupo].has(valor)}">${extra}${App.escapeHtml(valor)}</button>`;
     document.getElementById('chips-letras').innerHTML = tamanhos.filter((t) => !ehNumero(t)).map((t) => chip(t, 'tamanhos')).join('');
     document.getElementById('chips-numeros').innerHTML = tamanhos.filter(ehNumero).map((t) => chip(t, 'tamanhos')).join('');
+    cores = cores.filter((c) => String(c.nome || '').trim());   // cor sem nome não aparece
     const ehJeans = (c) => /^jeans\b/i.test(c.nome);
     const chipCor = (c) => chip(c.nome, 'cores', `<span class="cor-bolinha" style="background:${c.hex}" aria-hidden="true"></span>`);
     document.getElementById('chips-cores').innerHTML = cores.filter((c) => !ehJeans(c)).map(chipCor).join('');
