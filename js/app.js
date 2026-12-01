@@ -273,6 +273,30 @@
     return { ok: true, codigo: cupom.codigo, desconto, motivo: '' };
   }
 
+  /**
+   * Separa o endereço que o catálogo monta em uma linha:
+   * "Rua, 87 - Casa — Bairro — Cidade/UF — CEP 85814-510".
+   * Endereço em outro formato (pedido antigo, texto livre) volta null.
+   */
+  function partesEndereco(texto) {
+    const t = String(texto || '').trim();
+    if (!t) return null;
+    const pedacos = t.split(' — ').map((x) => x.trim()).filter(Boolean);
+    if (pedacos.length < 2) return null;
+    const r = { rua: '', numero: '', complemento: '', bairro: '', cidade: '', uf: '', cep: '' };
+    if (/^CEP\s/i.test(pedacos[pedacos.length - 1])) r.cep = pedacos.pop().replace(/^CEP\s*/i, '');
+    const ult = pedacos[pedacos.length - 1] || '';
+    const mCid = ult.match(/^(.*)\/([A-Za-z]{2})$/);
+    if (pedacos.length > 1 && mCid) { pedacos.pop(); r.cidade = mCid[1].trim(); r.uf = mCid[2].toUpperCase(); }
+    const primeira = pedacos.shift() || '';
+    r.bairro = pedacos.join(' — ');
+    const [semCompl, ...compl] = primeira.split(' - ');
+    r.complemento = compl.join(' - ').trim();
+    const mNum = semCompl.match(/^(.*),\s*([^,]+)$/);
+    if (mNum) { r.rua = mNum[1].trim(); r.numero = mNum[2].trim(); } else r.rua = semCompl.trim();
+    return r.rua && (r.cep || r.cidade || r.bairro) ? r : null;
+  }
+
   function cupomDoPedido(p) {
     if (!p) return null;
     if (p.cupom && Number(p.cupom.desconto) > 0) return { codigo: p.cupom.codigo, desconto: Number(p.cupom.desconto), obs: p.obs || '' };
@@ -1191,7 +1215,16 @@
       <div class="c-linha"><span>Cliente</span><span class="c-negrito">${e(cli.nome || '—')}</span></div>
       ${cli.telefone ? `<div class="c-linha"><span>WhatsApp</span><span>${e(cli.telefone)}</span></div>` : ''}
       <div class="c-linha"><span>Entrega</span><span class="c-negrito">${retirar ? 'RETIRADA NA LOJA' : 'ENVIAR'}</span></div>
-      ${!retirar && pedido.endereco ? `<div>${e(pedido.endereco)}</div>` : ''}
+      ${(() => {
+        if (retirar || !pedido.endereco) return '';
+        const pt = partesEndereco(pedido.endereco);
+        if (!pt) return `<div>${e(pedido.endereco)}</div>`;
+        return `<div>${e(pt.rua)}${pt.numero ? ', ' + e(pt.numero) : ''}</div>`
+          + (pt.complemento ? `<div>Compl.: ${e(pt.complemento)}</div>` : '')
+          + (pt.bairro ? `<div>Bairro: ${e(pt.bairro)}</div>` : '')
+          + ((pt.cidade || pt.uf) ? `<div>${e([pt.cidade, pt.uf].filter(Boolean).join('/'))}</div>` : '')
+          + (pt.cep ? `<div class="c-negrito">CEP ${e(pt.cep)}</div>` : '');
+      })()}
       ${obs ? `<div class="mt-2">Obs.: ${e(obs)}</div>` : ''}
       <div class="c-sep"></div>
       <div class="c-linha c-negrito"><span>PRODUTOS</span><span>VL TOTAL</span></div>
@@ -1585,7 +1618,7 @@
     formatarMoeda, formatarNumero, formatarPercentual, formatarData, formatarDataHora, dataInput, diasAtras, lerNumero, formatarValorInput,
     escapeHtml, iniciais, debounce, parametroUrl,
     // visuais
-    cupomDoPedido, limparPedido, conferirCupom, icones, icone, badgeStatus, nomePagamento, FORMAS_PAGAMENTO, corHex, bolinhaCor, thumb,
+    cupomDoPedido, partesEndereco, limparPedido, conferirCupom, icones, icone, badgeStatus, nomePagamento, FORMAS_PAGAMENTO, corHex, bolinhaCor, thumb,
     // componentes
     toast, abrirModal, confirmar, estadoVazio, paginar, renderPaginacao,
     // formulários

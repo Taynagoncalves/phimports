@@ -291,6 +291,20 @@ App.aoIniciar(async () => {
     return avisos;
   }
 
+  /** Endereço separado em linhas (rua e número, complemento, bairro, cidade/UF, CEP) */
+  function enderecoHtml(texto) {
+    const pt = App.partesEndereco(texto);
+    if (!pt) return `<span>${e(texto || '—')}</span>`;
+    const linha = (rot, val, mono) => (val ? `<div class="pd-end-linha"><small>${rot}</small><span${mono ? ' class="mono"' : ''}>${e(val)}</span></div>` : '');
+    return `<div class="pd-end">
+      ${linha('Rua', [pt.rua, pt.numero].filter(Boolean).join(', '))}
+      ${linha('Complemento', pt.complemento)}
+      ${linha('Bairro', pt.bairro)}
+      ${linha('Cidade', [pt.cidade, pt.uf].filter(Boolean).join('/'))}
+      ${linha('CEP', pt.cep, true)}
+    </div>`;
+  }
+
   function proximoPasso(p) {
     if (p.status === 'cancelado') return { titulo: 'Pedido cancelado', texto: 'As peças foram liberadas para o catálogo e o caixa.', acoes: `<button type="button" class="btn btn-secundario" data-acao="reabrir">${App.icone('rotate-ccw')}Reabrir pedido</button>` };
     if (p.status === 'concluido') return { titulo: 'Pedido finalizado', texto: `Virou a venda #${e(p.numeroVenda || '')}.`, acoes: p.vendaId ? `<a class="btn btn-secundario" href="vendas.html?venda=${encodeURIComponent(p.vendaId)}">${App.icone('receipt')}Ver venda</a>` : '' };
@@ -366,7 +380,7 @@ App.aoIniciar(async () => {
           <h3>${retirar(p) ? 'Retirada' : 'Entrega'}</h3>
           ${retirar(p)
             ? `<div class="pd-entrega">${App.icone('store')}<div><strong>Vai retirar na loja</strong><span>${p.pronto ? `Avisada em ${App.formatarDataHora(p.pronto.data)}` : 'Avise quando estiver pronto'}</span></div></div>`
-            : `<div class="pd-entrega">${App.icone('truck')}<div><strong>Enviar para</strong><span>${e(p.endereco || '—')}</span></div></div>
+            : `<div class="pd-entrega">${App.icone('truck')}<div><strong>Enviar para</strong>${enderecoHtml(p.endereco)}</div></div>
                ${p.endereco ? `<div class="pd-entrega-acoes"><a class="btn btn-secundario" href="${mapa}" target="_blank" rel="noopener">${App.icone('map-pin')}Ver no mapa</a><button type="button" class="btn btn-secundario" data-acao="copiar-end">${App.icone('copy')}Copiar endereço</button></div>` : ''}`}
           ${p.pago ? `<div class="pd-pago">${App.icone('badge-check')}<span>Pago no <strong>${e(nomeForma(p.pago.forma))}</strong> · ${App.formatarDataHora(p.pago.data)}</span>${aberto ? '<button type="button" data-acao="desfazer-pago">Desfazer</button>' : ''}</div>` : ''}
         </section>

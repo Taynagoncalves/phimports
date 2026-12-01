@@ -2565,3 +2565,9 @@ button.pd-kpi:hover { border-color: var(--cor-borda-forte); box-shadow: 0 8px 22
   .cad-end-bairro { grid-column: span 4; }
   .cad-end-cidade { grid-column: span 3; }
 }
+
+/* Pedidos online: endereço em linhas */
+.pd-end { display: grid; gap: 4px; margin-top: 4px; }
+.pd-end-linha { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; font-size: var(--fs-sm); }
+.pd-end-linha small { color: var(--cor-texto-3); font-size: var(--fs-xs); padding-top: 2px; }
+.pd-end-linha span { color: var(--cor-texto); overflow-wrap: anywhere; }
