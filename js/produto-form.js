@@ -573,11 +573,22 @@ App.aoIniciar(async () => {
     const codigos = variacoes.map((v) => v.codigoBarras).filter(Boolean);
     if (new Set(codigos).size !== codigos.length) return App.toast('Há códigos de barras repetidos na grade.', 'erro');
 
-    if (!idEdicao) {
-      const pref = prefixoSku();
+    // SKU que já existe em OUTRO produto (mesmas iniciais, tamanho e cor): numera sozinho (SPQ2-38-CUN…).
+    // Na edição, só mexe nas variações novas — as que já existiam continuam com o código da etiqueta.
+    {
+      const skusOriginais = new Set(((produtoOriginal && produtoOriginal.variacoes) || []).map((v) => v.sku));
+      const doOutro = async (sku) => { const r = await Data.buscarPorCodigo(sku); return !!r && r.produto && r.produto.id !== idEdicao; };
+      const usados = new Set(variacoes.map((v) => v.sku));
       for (const v of variacoes) {
+        if (skusOriginais.has(v.sku) || !(await doOutro(v.sku))) continue;
+        const base = String(v.sku).split('-')[0].replace(/\d+$/, '') || prefixoSku();
+        const resto = String(v.sku).split('-').slice(1).join('-') || `${v.tamanho}-${siglaCor(v.cor)}`;
         let k = 2;
-        while (await Data.buscarPorCodigo(v.sku) && k < 100) { v.sku = `${pref}${k}-${v.tamanho}-${siglaCor(v.cor)}`; k++; }
+        let novo = `${base}${k}-${resto}`;
+        while (k < 100 && (usados.has(novo) || await doOutro(novo))) { k++; novo = `${base}${k}-${resto}`; }
+        usados.delete(v.sku);
+        v.sku = novo;
+        usados.add(novo);
       }
     }
     const dados = App.lerFormulario(form);
