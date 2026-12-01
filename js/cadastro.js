@@ -17,6 +17,8 @@
      aoAbrir(item, extra, { editar }) → ficha ao clicar na linha
    })
    ========================================================================== */
+// Provedores de e-mail mais usados (botões e sugestões do campo de e-mail)
+const DOMINIOS_EMAIL = ['gmail.com', 'hotmail.com', 'outlook.com', 'icloud.com', 'yahoo.com.br'];
 window.Cadastro = {
   iniciar(cfg) {
     App.aoIniciar(async () => {
@@ -174,8 +176,10 @@ window.Cadastro = {
                 <input class="input" id="cad-telefone" name="telefone" type="tel" inputmode="tel" data-mascara="telefone" placeholder="(00) 00000-0000" value="${v('telefone')}">
               </div>
               <div class="campo">
-                <label for="cad-email">E-mail</label>
-                <input class="input" id="cad-email" name="email" type="email" placeholder="nome@email.com" value="${v('email')}">
+                <label for="cad-email">E-mail <small class="texto-3">(opcional)</small></label>
+                <input class="input" id="cad-email" name="email" type="email" inputmode="email" autocomplete="off" list="cad-email-sugestoes" placeholder="nome@gmail.com" value="${v('email')}">
+                <datalist id="cad-email-sugestoes"></datalist>
+                <div class="email-dominios" aria-label="Completar o e-mail">${DOMINIOS_EMAIL.map((d) => `<button type="button" data-dominio="${d}">@${d}</button>`).join('')}</div>
               </div>
               ${extras}
               <div class="campo col-span-2">
@@ -190,6 +194,27 @@ window.Cadastro = {
         });
 
         const f = el.querySelector('#form-cadastro');
+
+        // E-mail: botões @gmail.com… e sugestões enquanto digita
+        const campoEmail = f.email;
+        const sugestoes = el.querySelector('#cad-email-sugestoes');
+        function sugerirEmail() {
+          const valor = campoEmail.value.trim();
+          const [nome, dominio = ''] = valor.split('@');
+          if (!nome || valor.split('@').length > 2) { sugestoes.innerHTML = ''; return; }
+          sugestoes.innerHTML = DOMINIOS_EMAIL.filter((d) => d.startsWith(dominio.toLowerCase()) && d !== dominio.toLowerCase())
+            .map((d) => `<option value="${App.escapeHtml(nome)}@${d}">`).join('');
+        }
+        campoEmail.addEventListener('input', sugerirEmail);
+        el.querySelectorAll('[data-dominio]').forEach((b) => b.addEventListener('click', () => {
+          const nome = campoEmail.value.split('@')[0].trim();
+          campoEmail.value = `${nome}@${b.dataset.dominio}`;
+          campoEmail.classList.remove('invalido');
+          campoEmail.focus();
+          // Sem nome ainda: cursor no começo para digitar antes do @
+          if (!nome) campoEmail.setSelectionRange(0, 0);
+          sugerirEmail();
+        }));
         f.addEventListener('submit', (e) => { e.preventDefault(); salvar(null, el.querySelector('.modal-rodape .btn-primario')); });
 
         async function salvar(_, botao) {

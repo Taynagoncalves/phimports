@@ -2516,3 +2516,8 @@ button.pd-kpi:hover { border-color: var(--cor-borda-forte); box-shadow: 0 8px 22
 .tr-passos > li > a > svg { width: 16px; height: 16px; color: var(--cor-texto-3); }
 .tr-obs { margin-top: 12px; font-size: var(--fs-xs); color: var(--cor-texto-3); }
 .tr-obs[hidden] { display: none; }
+
+/* Cadastro: atalhos de domínio no campo de e-mail */
+.email-dominios { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.email-dominios button { padding: 3px 9px; border: 1px solid var(--cor-borda); border-radius: 999px; background: var(--cor-superficie); color: var(--cor-texto-2); font: inherit; font-size: var(--fs-xs); cursor: pointer; transition: border-color .15s, color .15s; }
+.email-dominios button:hover { border-color: var(--cor-texto); color: var(--cor-texto); }
