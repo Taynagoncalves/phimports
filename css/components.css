@@ -2545,3 +2545,23 @@ button.pd-kpi:hover { border-color: var(--cor-borda-forte); box-shadow: 0 8px 22
 .vc-item.parecido .vc-nome { color: var(--cor-sucesso); font-weight: 600; }
 .vc-item b { flex-shrink: 0; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .vc-vazio { padding: 28px; text-align: center; color: var(--cor-texto-3); font-size: var(--fs-sm); }
+
+/* Cadastro: endereço em campos separados */
+.cad-endereco { margin: 0; padding: 14px 16px 16px; border: 1px solid var(--cor-borda); border-radius: var(--raio-sm); min-width: 0; }
+.cad-endereco legend { padding: 0 6px; font-size: var(--fs-sm); font-weight: 600; color: var(--cor-texto); }
+.cad-end-grade { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+.cad-end-cep { grid-column: span 2; }
+.cad-end-rua { grid-column: span 4; }
+.cad-end-num { grid-column: span 2; }
+.cad-end-compl { grid-column: span 4; }
+.cad-end-bairro { grid-column: span 2; }
+.cad-end-cidade { grid-column: span 3; }
+.cad-end-uf { grid-column: span 1; }
+.cad-end-uf .input { text-transform: uppercase; text-align: center; }
+@media (max-width: 600px) {
+  .cad-end-grade { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .cad-end-cep, .cad-end-num { grid-column: span 2; }
+  .cad-end-rua, .cad-end-compl { grid-column: span 4; }
+  .cad-end-bairro { grid-column: span 4; }
+  .cad-end-cidade { grid-column: span 3; }
+}

@@ -150,6 +150,8 @@ window.Cadastro = {
       function abrirFormulario(registro = null) {
         const r = registro || {};
         const v = (campo) => App.escapeHtml(r[campo] || '');
+        const partes = r.enderecoPartes || (r.endereco ? { rua: r.endereco } : {});
+        const pe = (campo) => App.escapeHtml(partes[campo] || '');
         const extras = (cfg.camposExtras || []).map((c) => `
           <div class="campo ${c.largo ? 'col-span-2' : ''}">
             <label for="cad-${c.nome}">${c.rotulo}</label>
@@ -182,10 +184,40 @@ window.Cadastro = {
                 <div class="email-dominios" aria-label="Completar o e-mail">${DOMINIOS_EMAIL.map((d) => `<button type="button" data-dominio="${d}">@${d}</button>`).join('')}</div>
               </div>
               ${extras}
-              <div class="campo col-span-2">
-                <label for="cad-endereco">Endereço</label>
-                <input class="input" id="cad-endereco" name="endereco" placeholder="Rua, número — bairro, cidade/UF" value="${v('endereco')}">
-              </div>
+              <fieldset class="cad-endereco col-span-2">
+                <legend>Endereço <small class="texto-3">(opcional)</small></legend>
+                <div class="cad-end-grade">
+                  <div class="campo cad-end-cep">
+                    <label for="end-cep">CEP</label>
+                    <input class="input" id="end-cep" inputmode="numeric" maxlength="9" placeholder="00000-000" autocomplete="off" value="${pe('cep')}">
+                    <span class="ajuda" id="end-cep-status" aria-live="polite">Digite o CEP e o resto aparece sozinho.</span>
+                  </div>
+                  <div class="campo cad-end-rua">
+                    <label for="end-rua">Rua</label>
+                    <input class="input" id="end-rua" maxlength="80" placeholder="Nome da rua" value="${pe('rua')}">
+                  </div>
+                  <div class="campo cad-end-num">
+                    <label for="end-numero">Número</label>
+                    <input class="input" id="end-numero" maxlength="10" placeholder="Ex.: 87" value="${pe('numero')}">
+                  </div>
+                  <div class="campo cad-end-compl">
+                    <label for="end-compl">Complemento</label>
+                    <input class="input" id="end-compl" maxlength="40" placeholder="Apto, bloco, casa…" value="${pe('complemento')}">
+                  </div>
+                  <div class="campo cad-end-bairro">
+                    <label for="end-bairro">Bairro</label>
+                    <input class="input" id="end-bairro" maxlength="50" value="${pe('bairro')}">
+                  </div>
+                  <div class="campo cad-end-cidade">
+                    <label for="end-cidade">Cidade</label>
+                    <input class="input" id="end-cidade" maxlength="50" value="${pe('cidade')}">
+                  </div>
+                  <div class="campo cad-end-uf">
+                    <label for="end-uf">UF</label>
+                    <input class="input" id="end-uf" maxlength="2" value="${pe('uf')}">
+                  </div>
+                </div>
+              </fieldset>
             </form>`,
           acoes: [
             { texto: 'Cancelar' },
@@ -194,6 +226,31 @@ window.Cadastro = {
         });
 
         const f = el.querySelector('#form-cadastro');
+
+        // Endereço: CEP preenche rua, bairro, cidade e UF (ViaCEP)
+        const $e = (id) => el.querySelector('#' + id);
+        let ultimoCep = String(partes.cep || '').replace(/\D/g, '');
+        $e('end-cep').addEventListener('input', async () => {
+          const d = $e('end-cep').value.replace(/\D/g, '').slice(0, 8);
+          $e('end-cep').value = d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d;
+          const st = $e('end-cep-status');
+          if (d.length !== 8 || d === ultimoCep) { if (d.length !== 8) st.textContent = 'Digite o CEP e o resto aparece sozinho.'; return; }
+          ultimoCep = d;
+          st.textContent = 'Buscando endereço…';
+          try {
+            const resp = await fetch(`https://viacep.com.br/ws/${d}/json/`);
+            const info = await resp.json();
+            if ($e('end-cep').value.replace(/\D/g, '') !== d) return;
+            if (!resp.ok || info.erro) { st.textContent = 'CEP não encontrado — preencha o endereço abaixo.'; return; }
+            if (info.logradouro) $e('end-rua').value = info.logradouro;
+            if (info.bairro) $e('end-bairro').value = info.bairro;
+            $e('end-cidade').value = info.localidade || '';
+            $e('end-uf').value = info.uf || '';
+            st.textContent = `✓ ${[info.localidade, info.uf].filter(Boolean).join('/')}`;
+            (info.logradouro ? $e('end-numero') : $e('end-rua')).focus();
+          } catch (er) { st.textContent = 'Não deu para buscar o CEP agora — preencha abaixo.'; ultimoCep = ''; }
+        });
+        $e('end-uf').addEventListener('input', () => { $e('end-uf').value = $e('end-uf').value.replace(/[^a-z]/gi, '').toUpperCase(); });
 
         // E-mail: botões @gmail.com… e sugestões enquanto digita
         const campoEmail = f.email;
@@ -231,6 +288,12 @@ window.Cadastro = {
             f.documento.focus();
             return App.toast('CPF deve ter 11 dígitos e CNPJ 14.', 'erro');
           }
+          const parte = (id) => $e(id).value.trim();
+          const enderecoPartes = { cep: parte('end-cep'), rua: parte('end-rua'), numero: parte('end-numero'), complemento: parte('end-compl'), bairro: parte('end-bairro'), cidade: parte('end-cidade'), uf: parte('end-uf').toUpperCase() };
+          const linha1 = [enderecoPartes.rua, enderecoPartes.numero].filter(Boolean).join(', ') + (enderecoPartes.complemento ? ` - ${enderecoPartes.complemento}` : '');
+          const cidadeUf = [enderecoPartes.cidade, enderecoPartes.uf].filter(Boolean).join('/');
+          dados.endereco = [linha1, enderecoPartes.bairro, cidadeUf, enderecoPartes.cep ? `CEP ${enderecoPartes.cep}` : ''].filter(Boolean).join(' — ').slice(0, 200);
+          dados.enderecoPartes = enderecoPartes;
           dados.id = dados.registroId || undefined;
           delete dados.registroId;
           botao.disabled = true;
