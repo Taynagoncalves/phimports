@@ -1445,4 +1445,6 @@ App.aoIniciar(async () => {
   regras = await Data.obterRegrasVenda();
   await verificarCaixa();
   atualizarTotais();
+  // Atalho (ex.: roteiro do modo treino): já abre o Fechar caixa
+  if (location.hash === "#fechar-caixa") { history.replaceState(null, "", location.pathname + location.search); abrirFechamentoDia(); }
 });
