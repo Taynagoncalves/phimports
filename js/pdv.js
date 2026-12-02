@@ -315,7 +315,46 @@ App.aoIniciar(async () => {
       </div>`;
   }
 
+  /* ---------- Venda em andamento guardada (não se perde ao sair da tela) ---------- */
+  const CHAVE_VENDA_ABERTA = `gestaoloja:pdv:venda-aberta:${Data.modoTreino ? 'treino' : 'loja'}:${(App.usuario && App.usuario.id) || 'u'}`;
+  let podeGuardar = false;   // só depois de recuperar (para não apagar a venda guardada ao abrir a tela)
+  function guardarVendaAberta() {
+    if (!podeGuardar) return;
+    try {
+      if (!carrinho.length) { localStorage.removeItem(CHAVE_VENDA_ABERTA); return; }
+      localStorage.setItem(CHAVE_VENDA_ABERTA, JSON.stringify({
+        itens: carrinho.map((i) => ({ produtoId: i.produtoId, sku: i.sku, qtd: i.qtd })),
+        cliente: $('cliente').value, clienteNome: $('cliente-nome').value,
+        desconto: inputDesconto.value, tipoDesconto, salvoEm: Date.now()
+      }));
+    } catch (e) { /* sem espaço/bloqueado: segue sem guardar */ }
+  }
+  function recuperarVendaAberta() {
+    let salvo = null;
+    try { salvo = JSON.parse(localStorage.getItem(CHAVE_VENDA_ABERTA) || 'null'); } catch (e) { salvo = null; }
+    if (!salvo || !Array.isArray(salvo.itens) || !salvo.itens.length) return 0;
+    if (Date.now() - (salvo.salvoEm || 0) > 24 * 3600000) { try { localStorage.removeItem(CHAVE_VENDA_ABERTA); } catch (e) { /* ignora */ } return 0; }
+    let n = 0;
+    salvo.itens.forEach((it) => {
+      const prod = produtos.find((p) => p.id === it.produtoId) || produtos.find((p) => p.variacoes.some((v) => v.sku === it.sku));
+      const vari = prod && prod.variacoes.find((v) => v.sku === it.sku);
+      const qtd = vari ? Math.min(Number(it.qtd) || 1, vari.estoque) : 0;
+      if (!vari || qtd <= 0) return;
+      carrinho.push({ produtoId: prod.id, sku: vari.sku, nome: prod.nome, tamanho: vari.tamanho, cor: vari.cor, preco: prod.preco, qtd, max: vari.estoque, foto: prod.foto });
+      n += qtd;
+    });
+    if (!carrinho.length) return 0;
+    if (salvo.tipoDesconto === 'percentual') document.querySelector('[data-desc=percentual]')?.click();
+    if (salvo.desconto) inputDesconto.value = salvo.desconto;
+    if (salvo.cliente && [...$('cliente').options].some((o) => o.value === salvo.cliente)) { $('cliente').value = salvo.cliente; $('cliente').dispatchEvent(new Event('change')); }
+    else if (salvo.clienteNome) { $('cliente-nome').value = salvo.clienteNome; atualizarClienteAvulso(); }
+    return n;
+  }
+  inputDesconto.addEventListener('input', () => guardarVendaAberta());
+  ['cliente', 'cliente-nome'].forEach((id) => $(id).addEventListener('change', () => guardarVendaAberta()));
+
   async function desenharCarrinho() {
+    guardarVendaAberta();
     // Recalcula promoções da venda
     const seq = ++calcSeq;
     const resultado = carrinho.length ? await Data.calcularCarrinho(carrinho.map((i) => ({ sku: i.sku, qtd: i.qtd }))) : null;
@@ -1397,6 +1436,12 @@ App.aoIniciar(async () => {
       App.icones();
     }
   }
+  if (!pedidoAtual) {
+    const recuperadas = recuperarVendaAberta();
+    if (recuperadas) App.toast(`Venda em andamento recuperada: ${recuperadas} peça${recuperadas === 1 ? '' : 's'} no carrinho.`, 'sucesso', 5000);
+  }
+  podeGuardar = true;
+  guardarVendaAberta();
   regras = await Data.obterRegrasVenda();
   await verificarCaixa();
   atualizarTotais();
