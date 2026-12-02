@@ -2916,9 +2916,10 @@
       .map((p) => ({
         id: String(p.id), nome: p.nome || '', categoria: p.categoria || '', marca: p.marca || '',
         foto: fotoPublica(p.foto) || Object.values(p.fotosCores || {}).map(fotoPublica).find(Boolean) || '',
-        fotosExtras: (p.fotosExtras || []).map(fotoPublica).filter(Boolean).slice(0, 5),
+        fotosExtras: (p.fotosExtras || []).map(fotoPublica).filter(Boolean).slice(0, 30),
         fotosCores: Object.fromEntries(Object.entries(p.fotosCores || {}).map(([cor, url]) => [cor, fotoPublica(url)]).filter(([, url]) => url)),
         recolor: p.recolorFoto !== false,
+        carrossel: !!p.carrossel,
         preco: precos ? Number(p.preco || 0) : null,
         promo: precos && p.precoPromocional ? Number(p.precoPromocional) : null,
         novo: !!p.criadoEm && new Date(p.criadoEm).getTime() > recente,

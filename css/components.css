@@ -2633,3 +2633,6 @@ button.pd-kpi:hover { border-color: var(--cor-borda-forte); box-shadow: 0 8px 22
 .fd-previa { max-height: 60vh; overflow-y: auto; padding: 12px; border-radius: 12px; background: var(--cor-fundo); }
 .fd-previa .cupom { margin: 0 auto; }
 @media (max-width: 760px) { .fd { grid-template-columns: 1fr; } .fd-previa { max-height: 46vh; } }
+
+/* Muitas fotos extras: grade rolável */
+.ed .fotos-extras { max-height: 300px; overflow-y: auto; }

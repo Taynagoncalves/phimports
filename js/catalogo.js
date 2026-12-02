@@ -294,15 +294,48 @@
   }
   // Fotos do card: com mais de uma, passa ao mover o mouse (computador) ou deslizando (celular)
   function fotosCardHtml(p) {
-    const fotos = [p.foto, ...(p.fotosExtras || [])].filter(Boolean).slice(0, 6);
+    // Produto em carrossel (opção no cadastro): todas as fotos passam sozinhas no card
+    const fotos = [p.foto, ...(p.fotosExtras || [])].filter(Boolean).slice(0, p.carrossel ? 31 : 6);
     if (fotos.length < 2) return `<img src="${esc(foto(p.foto, 600))}" alt="" loading="lazy">`;
-    return `<div class="card-fotos" data-fotos="${fotos.length}">${fotos.map((f, i) => `<img src="${esc(foto(f, 600))}" alt=""${i ? ' class="extra"' : ' class="ativa"'} loading="lazy">`).join('')}</div>
-      <span class="card-pontos" aria-hidden="true">${fotos.map((f, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</span>`;
+    const muitas = fotos.length > 8;
+    return `<div class="card-fotos" data-fotos="${fotos.length}"${p.carrossel ? ' data-auto="1"' : ''}>${fotos.map((f, i) => `<img src="${esc(foto(f, 600))}" alt=""${i ? ' class="extra"' : ' class="ativa"'} loading="lazy">`).join('')}</div>
+      ${muitas
+        ? `<span class="card-contador" aria-hidden="true"><b>1</b> / ${fotos.length}</span>`
+        : `<span class="card-pontos" aria-hidden="true">${fotos.map((f, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</span>`}`;
+  }
+  function marcarFotoCard(caixa, i) {
+    caixa.querySelectorAll('.card-pontos i').forEach((d, k) => d.classList.toggle('on', k === i));
+    const cont = caixa.querySelector('.card-contador b');
+    if (cont) cont.textContent = i + 1;
   }
   function mostrarFotoCard(caixa, i) {
     const imgs = caixa.querySelectorAll('.card-fotos img');
     imgs.forEach((im, k) => im.classList.toggle('ativa', k === i));
-    caixa.querySelectorAll('.card-pontos i').forEach((d, k) => d.classList.toggle('on', k === i));
+    marcarFotoCard(caixa, i);
+  }
+  // Carrossel: passa a foto sozinho a cada 2,2 s, só quando o card está na tela;
+  // para enquanto a cliente mexe (mouse em cima ou dedo na foto)
+  const visiveisCarrossel = new WeakSet();
+  const olhoCarrossel = 'IntersectionObserver' in window
+    ? new IntersectionObserver((itens) => itens.forEach((it) => (it.isIntersecting ? visiveisCarrossel.add(it.target) : visiveisCarrossel.delete(it.target))), { threshold: 0.4 })
+    : null;
+  function iniciarCarrossel(galeria, caixa, n) {
+    let i = 0;
+    let pausadoAte = 0;
+    if (olhoCarrossel) olhoCarrossel.observe(galeria); else visiveisCarrossel.add(galeria);
+    const pausar = (ms) => { pausadoAte = Date.now() + ms; };
+    caixa.addEventListener('mouseenter', () => pausar(1e9));
+    caixa.addEventListener('mouseleave', () => { pausar(800); i = 0; });
+    galeria.addEventListener('touchstart', () => pausar(1e9), { passive: true });
+    galeria.addEventListener('touchend', () => pausar(4000), { passive: true });
+    galeria.addEventListener('scroll', () => { i = Math.round(galeria.scrollLeft / Math.max(1, galeria.clientWidth)); }, { passive: true });
+    const timer = setInterval(() => {
+      if (!galeria.isConnected) { clearInterval(timer); return; }
+      if (Date.now() < pausadoAte || !visiveisCarrossel.has(galeria) || document.hidden) return;
+      i = (i + 1) % n;
+      if (comMouse) mostrarFotoCard(caixa, i);
+      else galeria.scrollTo({ left: i * galeria.clientWidth, behavior: i === 0 ? 'auto' : 'smooth' });
+    }, 2200);
   }
   const comMouse = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   function ligarFotosCard(raiz) {
@@ -319,10 +352,10 @@
       } else {
         // Celular: desliza para o lado; os pontinhos acompanham
         galeria.addEventListener('scroll', () => {
-          const i = Math.round(galeria.scrollLeft / Math.max(1, galeria.clientWidth));
-          caixa.querySelectorAll('.card-pontos i').forEach((d, k) => d.classList.toggle('on', k === i));
+          marcarFotoCard(caixa, Math.round(galeria.scrollLeft / Math.max(1, galeria.clientWidth)));
         }, { passive: true });
       }
+      if (galeria.dataset.auto) iniciarCarrossel(galeria, caixa, n);
     });
   }
 
@@ -579,16 +612,20 @@
       ${fotos.length > 1 ? `
         <button type="button" class="galeria-seta ant" data-galeria="-1" aria-label="Foto anterior">‹</button>
         <button type="button" class="galeria-seta prox" data-galeria="1" aria-label="Próxima foto">›</button>
-        <div class="galeria-pontos" id="galeria-pontos">${fotos.map((_, i) => `<span class="${i ? '' : 'ativo'}"></span>`).join('')}</div>` : ''}
+        ${fotos.length > 8
+          ? `<div class="galeria-contador" id="galeria-contador"><b>1</b> / ${fotos.length}</div>`
+          : `<div class="galeria-pontos" id="galeria-pontos">${fotos.map((_, i) => `<span class="${i ? '' : 'ativo'}"></span>`).join('')}</div>`}` : ''}
       <span class="galeria-lupa" aria-hidden="true">⤢</span>`;
   }
   function ligarGaleria() {
     const trilho = $('galeria-trilho');
     const pontos = $('galeria-pontos');
     const atual = () => Math.round(trilho.scrollLeft / trilho.clientWidth);
+    const contador = $('galeria-contador');
     trilho.addEventListener('scroll', () => {
-      if (!pontos) return;
       const i = atual();
+      if (contador) contador.querySelector('b').textContent = i + 1;
+      if (!pontos) return;
       pontos.querySelectorAll('span').forEach((s, k) => s.classList.toggle('ativo', k === i));
     }, { passive: true });
     $('p-foto').querySelectorAll('[data-galeria]').forEach((b) => b.addEventListener('click', (e) => {

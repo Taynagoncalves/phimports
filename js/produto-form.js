@@ -17,7 +17,8 @@ App.aoIniciar(async () => {
   let foto = '';
   let envioFoto = null; // envio da foto em andamento (o salvar espera terminar)
   let fotosCores = {};  // cor → foto daquela cor (opcional)
-  let fotosExtras = []; // mais fotos da peça (até 5)
+  const MAX_EXTRAS = 30;  // mais fotos por peça (ex.: anúncio de várias camisetas no mesmo preço)
+  let fotosExtras = []; // mais fotos da peça (até MAX_EXTRAS)
   const enviosExtras = new Set();
   const enviosCores = new Map(); // cor → envio em andamento
   let produtoOriginal = null;
@@ -190,11 +191,11 @@ App.aoIniciar(async () => {
     const el = document.getElementById('fotos-extras');
     el.innerHTML = fotosExtras.map((url, i) => `
       <div class="foto-extra"><img src="${App.escapeHtml(url)}" alt="Foto ${i + 2}"><button type="button" data-tirar-extra="${i}" aria-label="Tirar foto ${i + 2}">${App.icone('x')}</button></div>`).join('')
-      + (fotosExtras.length < 5 ? `<label class="foto-extra mais" title="Adicionar foto">${App.icone('plus')}<input type="file" accept="image/*" id="nova-foto-extra" multiple hidden></label>` : '');
+      + (fotosExtras.length < MAX_EXTRAS ? `<label class="foto-extra mais" title="Adicionar foto">${App.icone('plus')}<input type="file" accept="image/*" id="nova-foto-extra" multiple hidden></label>` : '');
     el.querySelectorAll('[data-tirar-extra]').forEach((b) => b.addEventListener('click', () => { fotosExtras.splice(Number(b.dataset.tirarExtra), 1); desenharFotosExtras(); }));
     const inp = document.getElementById('nova-foto-extra');
     if (inp) inp.addEventListener('change', () => {
-      [...inp.files].filter((a) => a.type.startsWith('image/')).slice(0, 5 - fotosExtras.length).forEach((arquivo) => {
+      [...inp.files].filter((a) => a.type.startsWith('image/')).slice(0, MAX_EXTRAS - fotosExtras.length).forEach((arquivo) => {
         const pos = fotosExtras.length;
         fotosExtras.push('');
         let enviada = false;
@@ -528,6 +529,7 @@ App.aoIniciar(async () => {
       form.ncm.value = p.ncm || '';
       form.descricao.value = p.descricao || '';
       document.getElementById('recolor-foto').checked = p.recolorFoto !== false;
+      document.getElementById('carrossel-foto').checked = !!p.carrossel;
       form.custo.value = App.formatarValorInput(p.custo);
       form.preco.value = App.formatarValorInput(p.preco);
       form.estoqueMinimo.value = p.estoqueMinimo ?? 5;
@@ -635,9 +637,10 @@ App.aoIniciar(async () => {
       preco: App.lerNumero(dados.preco),
       estoqueMinimo: parseInt(dados.estoqueMinimo, 10) || 0,
       foto,
-      fotosExtras: fotosExtras.filter(Boolean).slice(0, 5),
+      fotosExtras: fotosExtras.filter(Boolean).slice(0, MAX_EXTRAS),
       fotosCores: Object.fromEntries(Object.entries(fotosCores).filter(([cor, url]) => url && variacoes.some((v) => v.cor === cor))),
       recolorFoto: document.getElementById('recolor-foto').checked,
+      carrossel: document.getElementById('carrossel-foto').checked,
       variacoes
     };
     // Produto novo sem nenhuma peça: quase sempre é porque a quantidade não foi preenchida na grade
