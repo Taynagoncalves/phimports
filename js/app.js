@@ -1188,6 +1188,67 @@
     return `max-width:${largura}mm;font-size:${fonte}px`;
   }
 
+  /**
+   * Relatório das vendas do dia (botão "Fechar caixa" da Frente de caixa),
+   * no estilo do recibo, para a impressora térmica. Só leitura: não fecha nada.
+   */
+  function htmlRelatorioDia({ loja, vendas, dia, operador }) {
+    const op = opcoesImpressao(loja);
+    const m = (v) => (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const e = escapeHtml;
+    const validas = vendas.filter((v) => v.status !== 'cancelada');
+    const canceladas = vendas.filter((v) => v.status === 'cancelada');
+    const pecas = validas.reduce((s, v) => s + v.itens.reduce((t, i) => t + (Number(i.qtd) || 0), 0), 0);
+    const bruto = validas.reduce((s, v) => s + (Number(v.subtotal) || 0), 0);
+    const descontos = validas.reduce((s, v) => s + (Number(v.desconto) || 0) + (Number(v.descontoPromocao) || 0), 0);
+    const total = validas.reduce((s, v) => s + (Number(v.total) || 0), 0);
+    // Por forma de pagamento (dinheiro sem o troco = o que ficou na gaveta)
+    const formas = {};
+    validas.forEach((v) => {
+      const pags = v.pagamentos && v.pagamentos.length ? v.pagamentos : [{ forma: (v.pagamento && v.pagamento.forma) || 'outro', valor: v.total }];
+      pags.forEach((p) => { formas[p.forma] = (formas[p.forma] || 0) + (Number(p.valor) || 0); });
+    });
+    const ordem = ['dinheiro', 'pix', 'debito', 'credito', 'crediario', 'vale', 'pontos'];
+    const linhasFormas = Object.keys(formas).sort((a, b) => (ordem.indexOf(a) + 99 * (ordem.indexOf(a) < 0)) - (ordem.indexOf(b) + 99 * (ordem.indexOf(b) < 0)));
+    const hora = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    const formaDa = (v) => {
+      const pags = v.pagamentos && v.pagamentos.length ? v.pagamentos : [{ forma: v.pagamento && v.pagamento.forma }];
+      return pags.length > 1 ? 'Dividido' : (FORMAS_CURTAS[pags[0].forma] || pags[0].forma || '');
+    };
+    const dataBonita = formatarData(dia);
+    return `<div class="cupom" style="${estiloPapel(op)}">
+      ${op.logo ? `<div class="c-logo"><img src="${e(logoDoRecibo(loja))}" alt="${e(loja.nome)}"></div>` : ''}
+      <div class="c-centro c-negrito" style="font-size:15px;letter-spacing:.02em">${e(loja.nome || '').toUpperCase()}</div>
+      <div class="c-sep"></div>
+      <div class="c-centro c-negrito" style="font-size:14px">FECHAMENTO DO DIA</div>
+      <div class="c-centro">Vendas de ${e(dataBonita)}</div>
+      <div class="c-centro">Impresso em ${formatarDataHora(new Date().toISOString())}</div>
+      ${operador ? `<div class="c-centro">Por: ${e(operador)}</div>` : ''}
+      <div class="c-sep"></div>
+      <div class="c-linha c-negrito"><span>VENDAS</span><span>VALOR</span></div>
+      ${vendas.length ? vendas.map((v) => `
+        <div class="c-item">
+          <div class="c-linha"><span>#${v.numero} · ${hora(v.data)} · ${e(formaDa(v))}</span><span>${v.status === 'cancelada' ? 'CANCELADA' : m(v.total)}</span></div>
+          ${v.clienteNome && v.clienteNome !== 'Consumidor final' ? `<div>${e(v.clienteNome)}</div>` : ''}
+        </div>`).join('') : '<div class="c-centro">Nenhuma venda neste dia.</div>'}
+      <div class="c-sep"></div>
+      <div class="c-linha"><span>Vendas</span><span>${validas.length}</span></div>
+      <div class="c-linha"><span>Peças vendidas</span><span>${pecas}</span></div>
+      ${canceladas.length ? `<div class="c-linha"><span>Canceladas</span><span>${canceladas.length}</span></div>` : ''}
+      <div class="c-linha"><span>Valor bruto R$</span><span>${m(bruto)}</span></div>
+      ${descontos > 0.004 ? `<div class="c-linha"><span>Descontos R$</span><span>-${m(descontos)}</span></div>` : ''}
+      <div class="c-linha c-negrito" style="font-size:14px"><span>TOTAL DO DIA R$</span><span>${m(total)}</span></div>
+      ${validas.length ? `<div class="c-linha"><span>Ticket médio R$</span><span>${m(total / validas.length)}</span></div>` : ''}
+      ${linhasFormas.length ? `
+        <div class="c-sep"></div>
+        <div class="c-linha c-negrito"><span>POR PAGAMENTO</span><span>VALOR</span></div>
+        ${linhasFormas.map((f) => `<div class="c-linha"><span>${e(FORMAS_CURTAS[f] || f)}</span><span>${m(formas[f])}</span></div>`).join('')}` : ''}
+      <div class="c-sep"></div>
+      <div class="c-linha mt-2" style="align-items:flex-end"><span>Conferido por:</span><span style="flex:1;border-bottom:1px solid #000;margin-left:6px;height:1em"></span></div>
+      <div class="c-centro mt-2">Relatório interno · sem valor fiscal</div>
+    </div>`;
+  }
+
   /** Pedido online impresso no mesmo estilo do recibo de compra (folha de separação) */
   function htmlPedidoOnline({ loja, pedido: pedidoBruto }) {
     const pedido = limparPedido(pedidoBruto);
@@ -1626,7 +1687,7 @@
     // gráficos
     corCss, paletaGrafico,
     // impressão / cupom
-    imprimir, imprimirTira, htmlPedidoOnline, imprimirPdf, carregarJsPdf, ajustesImpressora, salvarAjustesImpressora, htmlCupom, gerarCupom, gerarVale, opcoesImpressao, IMPRESSAO_PADRAO,
+    imprimir, imprimirTira, htmlPedidoOnline, htmlRelatorioDia, imprimirPdf, carregarJsPdf, ajustesImpressora, salvarAjustesImpressora, htmlCupom, gerarCupom, gerarVale, opcoesImpressao, IMPRESSAO_PADRAO,
     // app instalável
     instalarApp, get podeInstalar() { return !!pedidoInstalacao; }, get appInstalado() { return appInstalado(); },
     // troca/devolução (telas Vendas e Trocas)

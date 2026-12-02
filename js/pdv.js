@@ -781,6 +781,7 @@ App.aoIniciar(async () => {
       aviso.innerHTML = `<div class="caixa-status fechado">
         <span class="caixa-luz" aria-hidden="true"></span>
         <div class="caixa-status-info"><strong>Caixa fechado</strong><span>Abra o caixa com o troco inicial para começar a vender.</span></div>
+        <button type="button" class="btn btn-secundario btn-fechar-dia" data-fechar-dia><i data-lucide="printer"></i>Fechar caixa</button>
         <button type="button" class="btn btn-primario" id="btn-abrir-caixa"><i data-lucide="lock-open"></i>Abrir caixa</button></div>`;
       $('btn-abrir-caixa').addEventListener('click', abrirCaixaRapido);
     } else {
@@ -793,13 +794,52 @@ App.aoIniciar(async () => {
         <div class="caixa-status-item"><span>Data</span><strong id="relogio-data"></strong></div>
         <div class="caixa-status-item"><span>Hora</span><strong id="relogio-hora" class="num"></strong></div>
         <div class="caixa-status-item"><span>Venda nº</span><strong class="num">${proximoNumero}</strong></div>
+        <button type="button" class="btn btn-secundario btn-fechar-dia" data-fechar-dia title="Imprimir o relatório das vendas do dia"><i data-lucide="printer"></i><span>Fechar caixa</span></button>
         <button type="button" class="btn-icone btn-som" id="btn-som" aria-label="Som do caixa"></button></div>`;
       atualizarRelogio();
       $('btn-som').addEventListener('click', alternarSom);
       desenharBotaoSom();
     }
+    aviso.querySelectorAll('[data-fechar-dia]').forEach((b) => b.addEventListener('click', abrirFechamentoDia));
     desenharCarrinho();
     App.icones();
+  }
+
+  /* ---------- Fechar caixa: só imprime o relatório das vendas do dia ---------- */
+  async function abrirFechamentoDia() {
+    const loja = await Data.obterLoja();
+    const operador = !App.usuario ? '' : App.usuario.perfil === 'dono' ? 'Dono(a)' : App.usuario.nome;
+    let dia = App.dataInput();
+    let vendas = [];
+    const { el, fechar } = App.abrirModal({
+      titulo: 'Fechar caixa',
+      tamanho: 'lg',
+      corpo: `
+        <div class="fd">
+          <div class="fd-lado">
+            <p class="texto-sm texto-3">Imprime na impressora de recibo o relatório com <strong>todas as vendas do dia</strong>. Não fecha nem altera nada — pode imprimir quantas vezes quiser.</p>
+            <div class="campo mt-4"><label for="fd-dia">Dia</label><input class="input" type="date" id="fd-dia" value="${dia}" max="${App.dataInput()}"></div>
+            <div class="fd-numeros" id="fd-numeros"></div>
+          </div>
+          <div class="fd-previa" id="fd-previa"></div>
+        </div>`,
+      acoes: [
+        { texto: 'Cancelar' },
+        { texto: 'Imprimir relatório', classe: 'btn-primario', icone: 'printer', aoClicar: () => App.imprimirTira(App.htmlRelatorioDia({ loja, vendas, dia, operador })) }
+      ]
+    });
+    async function atualizar() {
+      vendas = (await Data.listarVendas({ dataInicio: dia, dataFim: dia })).sort((a, b) => String(a.data).localeCompare(String(b.data)));
+      const validas = vendas.filter((v) => v.status !== 'cancelada');
+      const total = validas.reduce((s, v) => s + (Number(v.total) || 0), 0);
+      el.querySelector('#fd-numeros').innerHTML = `
+        <div><span>Vendas</span><strong>${validas.length}</strong></div>
+        <div><span>Total do dia</span><strong>${App.formatarMoeda(total)}</strong></div>
+        <div><span>Ticket médio</span><strong>${App.formatarMoeda(validas.length ? total / validas.length : 0)}</strong></div>`;
+      el.querySelector('#fd-previa').innerHTML = App.htmlRelatorioDia({ loja, vendas, dia, operador });
+    }
+    el.querySelector('#fd-dia').addEventListener('change', (e) => { dia = e.target.value || App.dataInput(); atualizar(); });
+    await atualizar();
   }
 
   function atualizarRelogio() {
