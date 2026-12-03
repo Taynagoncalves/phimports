@@ -1192,7 +1192,7 @@
    * Relatório das vendas do dia (botão "Fechar caixa" da Frente de caixa),
    * no estilo do recibo, para a impressora térmica. Só leitura: não fecha nada.
    */
-  function htmlRelatorioDia({ loja, vendas, dia, operador }) {
+  function htmlRelatorioDia({ loja, vendas, dia, mes = '', operador }) {
     const op = opcoesImpressao(loja);
     const m = (v) => (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const e = escapeHtml;
@@ -1216,28 +1216,40 @@
       return pags.length > 1 ? 'Dividido' : (FORMAS_CURTAS[pags[0].forma] || pags[0].forma || '');
     };
     const dataBonita = formatarData(dia);
+    // Mês inteiro: uma linha por dia com vendas (listar cada venda deixaria a tira enorme)
+    const porDia = {};
+    if (mes) vendas.forEach((v) => {
+      const d = dataInput(new Date(v.data));
+      const r = porDia[d] || (porDia[d] = { qtd: 0, total: 0 });
+      if (v.status !== 'cancelada') { r.qtd++; r.total += Number(v.total) || 0; }
+    });
+    const nomeMes = mes ? new Date(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)) - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }).replace(' de ', '/') : '';
+    const listaVendas = mes
+      ? (Object.keys(porDia).length ? Object.keys(porDia).sort().map((d) => `
+        <div class="c-linha"><span>${d.slice(8, 10)}/${d.slice(5, 7)} · ${porDia[d].qtd} ${porDia[d].qtd === 1 ? 'venda' : 'vendas'}</span><span>${m(porDia[d].total)}</span></div>`).join('') : '<div class="c-centro">Nenhuma venda neste mês.</div>')
+      : (vendas.length ? vendas.map((v) => `
+        <div class="c-item">
+          <div class="c-linha"><span>#${v.numero} · ${hora(v.data)} · ${e(formaDa(v))}</span><span>${v.status === 'cancelada' ? 'CANCELADA' : m(v.total)}</span></div>
+          ${v.clienteNome && v.clienteNome !== 'Consumidor final' ? `<div>${e(v.clienteNome)}</div>` : ''}
+        </div>`).join('') : '<div class="c-centro">Nenhuma venda neste dia.</div>');
     return `<div class="cupom" style="${estiloPapel(op)}">
       ${op.logo ? `<div class="c-logo"><img src="${e(logoDoRecibo(loja))}" alt="${e(loja.nome)}"></div>` : ''}
       <div class="c-centro c-negrito" style="font-size:15px;letter-spacing:.02em">${e(loja.nome || '').toUpperCase()}</div>
       <div class="c-sep"></div>
-      <div class="c-centro c-negrito" style="font-size:14px">FECHAMENTO DO DIA</div>
-      <div class="c-centro">Vendas de ${e(dataBonita)}</div>
+      <div class="c-centro c-negrito" style="font-size:14px">${mes ? 'FECHAMENTO DO MÊS' : 'FECHAMENTO DO DIA'}</div>
+      <div class="c-centro">Vendas de ${e(mes ? nomeMes : dataBonita)}</div>
       <div class="c-centro">Impresso em ${formatarDataHora(new Date().toISOString())}</div>
       ${operador ? `<div class="c-centro">Por: ${e(operador)}</div>` : ''}
       <div class="c-sep"></div>
-      <div class="c-linha c-negrito"><span>VENDAS</span><span>VALOR</span></div>
-      ${vendas.length ? vendas.map((v) => `
-        <div class="c-item">
-          <div class="c-linha"><span>#${v.numero} · ${hora(v.data)} · ${e(formaDa(v))}</span><span>${v.status === 'cancelada' ? 'CANCELADA' : m(v.total)}</span></div>
-          ${v.clienteNome && v.clienteNome !== 'Consumidor final' ? `<div>${e(v.clienteNome)}</div>` : ''}
-        </div>`).join('') : '<div class="c-centro">Nenhuma venda neste dia.</div>'}
+      <div class="c-linha c-negrito"><span>${mes ? 'DIA' : 'VENDAS'}</span><span>VALOR</span></div>
+      ${listaVendas}
       <div class="c-sep"></div>
       <div class="c-linha"><span>Vendas</span><span>${validas.length}</span></div>
       <div class="c-linha"><span>Peças vendidas</span><span>${pecas}</span></div>
       ${canceladas.length ? `<div class="c-linha"><span>Canceladas</span><span>${canceladas.length}</span></div>` : ''}
       <div class="c-linha"><span>Valor bruto R$</span><span>${m(bruto)}</span></div>
       ${descontos > 0.004 ? `<div class="c-linha"><span>Descontos R$</span><span>-${m(descontos)}</span></div>` : ''}
-      <div class="c-linha c-negrito" style="font-size:14px"><span>TOTAL DO DIA R$</span><span>${m(total)}</span></div>
+      <div class="c-linha c-negrito" style="font-size:14px"><span>${mes ? 'TOTAL DO MÊS' : 'TOTAL DO DIA'} R$</span><span>${m(total)}</span></div>
       ${validas.length ? `<div class="c-linha"><span>Ticket médio R$</span><span>${m(total / validas.length)}</span></div>` : ''}
       ${linhasFormas.length ? `
         <div class="c-sep"></div>

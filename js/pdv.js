@@ -844,40 +844,64 @@ App.aoIniciar(async () => {
     App.icones();
   }
 
-  /* ---------- Fechar caixa: só imprime o relatório das vendas do dia ---------- */
+  /* ---------- Fechar caixa: só imprime o relatório das vendas do dia (ou do mês) ---------- */
   async function abrirFechamentoDia() {
     const loja = await Data.obterLoja();
     const operador = !App.usuario ? '' : App.usuario.perfil === 'dono' ? 'Dono(a)' : App.usuario.nome;
-    let dia = App.dataInput();
+    const hoje = App.dataInput();
+    let periodo = 'dia';
+    let dia = hoje;
+    let mes = hoje.slice(0, 7);
     let vendas = [];
-    const { el, fechar } = App.abrirModal({
+    const relatorio = () => App.htmlRelatorioDia({ loja, vendas, dia, mes: periodo === 'mes' ? mes : '', operador });
+    const { el } = App.abrirModal({
       titulo: 'Fechar caixa',
       tamanho: 'lg',
       corpo: `
         <div class="fd">
           <div class="fd-lado">
-            <p class="texto-sm texto-3">Imprime na impressora de recibo o relatório com <strong>todas as vendas do dia</strong>. Não fecha nem altera nada — pode imprimir quantas vezes quiser.</p>
-            <div class="campo mt-4"><label for="fd-dia">Dia</label><input class="input" type="date" id="fd-dia" value="${dia}" max="${App.dataInput()}"></div>
+            <p class="texto-sm texto-3">Imprime na impressora de recibo o relatório com <strong>todas as vendas do dia ou do mês</strong>. Não fecha nem altera nada — pode imprimir quantas vezes quiser.</p>
+            <div class="chips mt-4" role="radiogroup" aria-label="Período">
+              <button type="button" class="chip" role="radio" data-periodo="dia" aria-checked="true"><i data-lucide="calendar-days"></i>Dia</button>
+              <button type="button" class="chip" role="radio" data-periodo="mes" aria-checked="false"><i data-lucide="calendar-range"></i>Mês inteiro</button>
+            </div>
+            <div class="campo mt-4" id="fd-campo-dia"><label for="fd-dia">Dia</label><input class="input" type="date" id="fd-dia" value="${dia}" max="${hoje}"></div>
+            <div class="campo mt-4 oculto" id="fd-campo-mes"><label for="fd-mes">Mês</label><input class="input" type="month" id="fd-mes" value="${mes}" max="${mes}"></div>
             <div class="fd-numeros" id="fd-numeros"></div>
           </div>
           <div class="fd-previa" id="fd-previa"></div>
         </div>`,
       acoes: [
         { texto: 'Cancelar' },
-        { texto: 'Imprimir relatório', classe: 'btn-primario', icone: 'printer', aoClicar: () => App.imprimirTira(App.htmlRelatorioDia({ loja, vendas, dia, operador })) }
+        { texto: 'Imprimir relatório', classe: 'btn-primario', icone: 'printer', aoClicar: () => App.imprimirTira(relatorio()) }
       ]
     });
     async function atualizar() {
-      vendas = (await Data.listarVendas({ dataInicio: dia, dataFim: dia })).sort((a, b) => String(a.data).localeCompare(String(b.data)));
+      let inicio = dia, fim = dia;
+      if (periodo === 'mes') {
+        const [ano, m] = mes.split('-').map(Number);
+        inicio = `${mes}-01`;
+        fim = `${mes}-${String(new Date(ano, m, 0).getDate()).padStart(2, '0')}`;
+      }
+      vendas = (await Data.listarVendas({ dataInicio: inicio, dataFim: fim })).sort((a, b) => String(a.data).localeCompare(String(b.data)));
       const validas = vendas.filter((v) => v.status !== 'cancelada');
       const total = validas.reduce((s, v) => s + (Number(v.total) || 0), 0);
       el.querySelector('#fd-numeros').innerHTML = `
         <div><span>Vendas</span><strong>${validas.length}</strong></div>
-        <div><span>Total do dia</span><strong>${App.formatarMoeda(total)}</strong></div>
+        <div><span>${periodo === 'mes' ? 'Total do mês' : 'Total do dia'}</span><strong>${App.formatarMoeda(total)}</strong></div>
         <div><span>Ticket médio</span><strong>${App.formatarMoeda(validas.length ? total / validas.length : 0)}</strong></div>`;
-      el.querySelector('#fd-previa').innerHTML = App.htmlRelatorioDia({ loja, vendas, dia, operador });
+      el.querySelector('#fd-previa').innerHTML = relatorio();
     }
-    el.querySelector('#fd-dia').addEventListener('change', (e) => { dia = e.target.value || App.dataInput(); atualizar(); });
+    el.querySelectorAll('[data-periodo]').forEach((b) => b.addEventListener('click', () => {
+      periodo = b.dataset.periodo;
+      el.querySelectorAll('[data-periodo]').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+      el.querySelector('#fd-campo-dia').classList.toggle('oculto', periodo !== 'dia');
+      el.querySelector('#fd-campo-mes').classList.toggle('oculto', periodo !== 'mes');
+      atualizar();
+    }));
+    el.querySelector('#fd-dia').addEventListener('change', (e) => { dia = e.target.value || hoje; atualizar(); });
+    el.querySelector('#fd-mes').addEventListener('change', (e) => { mes = e.target.value || hoje.slice(0, 7); atualizar(); });
+    App.icones();
     await atualizar();
   }
 
