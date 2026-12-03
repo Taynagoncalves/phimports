@@ -18,6 +18,7 @@ App.aoIniciar(async () => {
   let envioFoto = null; // envio da foto em andamento (o salvar espera terminar)
   let fotosCores = {};  // cor → foto daquela cor (opcional)
   const MAX_EXTRAS = 100;  // mais fotos por peça (ex.: anúncio de várias camisetas no mesmo preço)
+  const ENVIANDO = 'enviando:';   // marca da foto que ainda está subindo
   let fotosExtras = []; // mais fotos da peça (até MAX_EXTRAS)
   const enviosExtras = new Set();
   const enviosCores = new Map(); // cor → envio em andamento
@@ -190,19 +191,27 @@ App.aoIniciar(async () => {
   function desenharFotosExtras() {
     const el = document.getElementById('fotos-extras');
     el.innerHTML = fotosExtras.map((url, i) => `
-      <div class="foto-extra"><img src="${App.escapeHtml(url)}" alt="Foto ${i + 2}"><button type="button" data-tirar-extra="${i}" aria-label="Tirar foto ${i + 2}">${App.icone('x')}</button></div>`).join('')
+      <div class="foto-extra">${url.startsWith(ENVIANDO) ? '' : `<img src="${App.escapeHtml(url)}" alt="Foto ${i + 2}">`}<button type="button" data-tirar-extra="${i}" aria-label="Tirar foto ${i + 2}">${App.icone('x')}</button></div>`).join('')
       + (fotosExtras.length < MAX_EXTRAS ? `<label class="foto-extra mais" title="Adicionar foto">${App.icone('plus')}<input type="file" accept="image/*" id="nova-foto-extra" multiple hidden></label>` : '');
     el.querySelectorAll('[data-tirar-extra]').forEach((b) => b.addEventListener('click', () => { fotosExtras.splice(Number(b.dataset.tirarExtra), 1); desenharFotosExtras(); }));
     const inp = document.getElementById('nova-foto-extra');
     if (inp) inp.addEventListener('change', () => {
       [...inp.files].filter((a) => a.type.startsWith('image/')).slice(0, MAX_EXTRAS - fotosExtras.length).forEach((arquivo) => {
-        const pos = fotosExtras.length;
-        fotosExtras.push('');
+        // Cada envio acha a sua foto pelo valor atual (não pela posição): se outra
+        // foto falhar ou for tirada no meio do envio, nenhuma sobrescreve a outra.
+        let atual = ENVIANDO + Math.random().toString(36).slice(2);
+        fotosExtras.push(atual);
+        const trocarFoto = (nova) => {
+          const i = fotosExtras.indexOf(atual);
+          if (i < 0) return;   // tirada pela usuária durante o envio
+          if (nova) { fotosExtras[i] = nova; atual = nova; } else fotosExtras.splice(i, 1);
+          desenharFotosExtras();
+        };
         let enviada = false;
-        App.comprimirImagem(arquivo, 500).then((previa) => { if (!enviada) { fotosExtras[pos] = previa; desenharFotosExtras(); } }).catch(() => {});
+        App.comprimirImagem(arquivo, 500).then((previa) => { if (!enviada) trocarFoto(previa); }).catch(() => {});
         const envio = App.enviarImagem(arquivo, { maximo: 1400, subpasta: 'produtos' })
-          .then((url) => { enviada = true; fotosExtras[pos] = url; desenharFotosExtras(); })
-          .catch((e) => { App.toast(e.message, 'erro', 7000); fotosExtras.splice(pos, 1); desenharFotosExtras(); throw e; })
+          .then((url) => { enviada = true; trocarFoto(url); })
+          .catch((e) => { App.toast(e.message, 'erro', 7000); trocarFoto(''); throw e; })
           .finally(() => enviosExtras.delete(envio));
         enviosExtras.add(envio);
       });
@@ -637,7 +646,7 @@ App.aoIniciar(async () => {
       preco: App.lerNumero(dados.preco),
       estoqueMinimo: parseInt(dados.estoqueMinimo, 10) || 0,
       foto,
-      fotosExtras: fotosExtras.filter(Boolean).slice(0, MAX_EXTRAS),
+      fotosExtras: fotosExtras.filter((f) => f && !f.startsWith(ENVIANDO)).slice(0, MAX_EXTRAS),
       fotosCores: Object.fromEntries(Object.entries(fotosCores).filter(([cor, url]) => url && variacoes.some((v) => v.cor === cor))),
       recolorFoto: document.getElementById('recolor-foto').checked,
       carrossel: document.getElementById('carrossel-foto').checked,

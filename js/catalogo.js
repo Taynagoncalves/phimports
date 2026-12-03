@@ -295,7 +295,7 @@
   // Fotos do card: com mais de uma, passa ao mover o mouse (computador) ou deslizando (celular)
   function fotosCardHtml(p) {
     // Produto em carrossel (opção no cadastro): todas as fotos passam sozinhas no card
-    const fotos = [p.foto, ...(p.fotosExtras || [])].filter(Boolean).slice(0, p.carrossel ? 31 : 6);
+    const fotos = [p.foto, ...(p.fotosExtras || [])].filter(Boolean).slice(0, p.carrossel ? 101 : 6);
     if (fotos.length < 2) return `<img src="${esc(foto(p.foto, 600))}" alt="" loading="lazy">`;
     const muitas = fotos.length > 8;
     return `<div class="card-fotos" data-fotos="${fotos.length}"${p.carrossel ? ' data-auto="1"' : ''}>${fotos.map((f, i) => `<img src="${esc(foto(f, 600))}" alt=""${i ? ' class="extra"' : ' class="ativa"'} loading="lazy">`).join('')}</div>
