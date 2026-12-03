@@ -312,6 +312,67 @@
       : `<div class="${classe}">${icone('shirt')}</div>`;
   }
 
+  /* Foto maior ao passar o mouse numa .thumb dentro de `container`.
+     obterProduto(thumb) devolve o produto daquela foto (ou nada). */
+  function zoomFotos(container, obterProduto) {
+    if (!container || !window.matchMedia('(hover: hover)').matches) return;
+    const fotoMedia = (url) => (url && url.includes('/image/upload/') ? url.replace(/\/image\/upload\/(f_auto,q_auto\/)?/,'/image/upload/f_auto,q_auto,c_limit,w_640/') : url);
+    const fotosDe = (p) => [...new Set([p.foto, ...(p.fotosExtras || []), ...Object.values(p.fotosCores || {})].filter(Boolean))];
+    const zoom = document.createElement('div');
+    zoom.className = 'pl-zoom';
+    zoom.hidden = true;
+    zoom.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(zoom);
+    let zoomTimer = null;
+    let zoomAlvo = null;
+    function mostrarFoto(i) {
+      const imgs = zoom.querySelectorAll('.pl-zoom-mini img');
+      if (!imgs.length) return;
+      const k = ((i % imgs.length) + imgs.length) % imgs.length;
+      zoom.querySelector('.pl-zoom-grande img').src = imgs[k].dataset.src;
+      imgs.forEach((im, j) => im.classList.toggle('ativa', j === k));
+      zoom.dataset.i = k;
+    }
+    function abrir(t) {
+      const p = obterProduto(t);
+      const fotos = p ? fotosDe(p) : [];
+      if (!fotos.length) return;
+      zoomAlvo = t;
+      zoom.innerHTML = `
+        <div class="pl-zoom-grande"><img src="${escapeHtml(fotoMedia(fotos[0]))}" alt=""></div>
+        ${fotos.length > 1 ? `<div class="pl-zoom-mini">${fotos.map((f, i) => `<img src="${escapeHtml(fotoMedia(f))}" data-src="${escapeHtml(fotoMedia(f))}" alt="" class="${i ? '' : 'ativa'}">`).join('')}</div>` : ''}
+        <div class="pl-zoom-nome">${escapeHtml(p.nome)}${fotos.length > 1 ? ` <span>${fotos.length} fotos</span>` : ''}</div>`;
+      zoom.dataset.i = 0;
+      zoom.hidden = false;
+      // Ao lado da foto, sem sair da tela
+      const r = t.getBoundingClientRect();
+      const larg = 300, alt = zoom.offsetHeight || 420;
+      let x = r.right + 14;
+      if (x + larg > innerWidth - 12) x = Math.max(12, r.left - larg - 14);
+      const y = Math.min(Math.max(12, r.top + r.height / 2 - alt / 2), innerHeight - alt - 12);
+      zoom.style.left = x + 'px';
+      zoom.style.top = Math.max(12, y) + 'px';
+      requestAnimationFrame(() => zoom.classList.add('visivel'));
+      clearInterval(zoomTimer);
+      if (fotos.length > 1) zoomTimer = setInterval(() => mostrarFoto(Number(zoom.dataset.i) + 1), 1300);
+    }
+    function fechar() {
+      clearInterval(zoomTimer);
+      zoomAlvo = null;
+      zoom.classList.remove('visivel');
+      zoom.hidden = true;
+    }
+    container.addEventListener('mouseover', (e) => {
+      const t = e.target.closest('.thumb');
+      if (t && t !== zoomAlvo && t.querySelector('img')) abrir(t);
+    });
+    container.addEventListener('mouseout', (e) => {
+      const t = e.target.closest('.thumb');
+      if (t && !t.contains(e.relatedTarget)) fechar();
+    });
+    window.addEventListener('scroll', fechar, { passive: true });
+  }
+
   /* ==================================================================
      TOASTS
      ================================================================== */
@@ -1691,7 +1752,7 @@
     formatarMoeda, formatarNumero, formatarPercentual, formatarData, formatarDataHora, dataInput, diasAtras, lerNumero, formatarValorInput,
     escapeHtml, iniciais, debounce, parametroUrl,
     // visuais
-    cupomDoPedido, partesEndereco, limparPedido, conferirCupom, icones, icone, badgeStatus, nomePagamento, FORMAS_PAGAMENTO, corHex, bolinhaCor, thumb,
+    cupomDoPedido, partesEndereco, limparPedido, conferirCupom, icones, icone, badgeStatus, nomePagamento, FORMAS_PAGAMENTO, corHex, bolinhaCor, thumb, zoomFotos,
     // componentes
     toast, abrirModal, confirmar, estadoVazio, paginar, renderPaginacao,
     // formulários

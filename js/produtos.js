@@ -320,64 +320,10 @@ App.aoIniciar(async () => {
   }
 
   /* ---------- Fotos maiores ao passar o mouse na foto da lista ---------- */
-  const fotoMedia = (url) => (url && url.includes('/image/upload/') ? url.replace(/\/image\/upload\/(f_auto,q_auto\/)?/, '/image/upload/f_auto,q_auto,c_limit,w_640/') : url);
-  const fotosDe = (p) => [...new Set([p.foto, ...(p.fotosExtras || []), ...Object.values(p.fotosCores || {})].filter(Boolean))];
-  const zoom = document.createElement('div');
-  zoom.className = 'pl-zoom';
-  zoom.hidden = true;
-  zoom.setAttribute('aria-hidden', 'true');
-  document.body.appendChild(zoom);
-  let zoomTimer = null;
-  let zoomAlvo = null;
-  function mostrarFotoZoom(i) {
-    const imgs = zoom.querySelectorAll('.pl-zoom-mini img');
-    if (!imgs.length) return;
-    const k = ((i % imgs.length) + imgs.length) % imgs.length;
-    zoom.querySelector('.pl-zoom-grande img').src = imgs[k].dataset.src;
-    imgs.forEach((im, j) => im.classList.toggle('ativa', j === k));
-    zoom.dataset.i = k;
-  }
-  function abrirZoom(thumb) {
-    const link = thumb.closest('[data-pid]');
-    const p = link && produtos.find((x) => x.id === link.dataset.pid);
-    const fotos = p ? fotosDe(p) : [];
-    if (!fotos.length) return;
-    zoomAlvo = thumb;
-    zoom.innerHTML = `
-      <div class="pl-zoom-grande"><img src="${App.escapeHtml(fotoMedia(fotos[0]))}" alt=""></div>
-      ${fotos.length > 1 ? `<div class="pl-zoom-mini">${fotos.map((f, i) => `<img src="${App.escapeHtml(fotoMedia(f))}" data-src="${App.escapeHtml(fotoMedia(f))}" alt="" class="${i ? '' : 'ativa'}">`).join('')}</div>` : ''}
-      <div class="pl-zoom-nome">${App.escapeHtml(p.nome)}${fotos.length > 1 ? ` <span>${fotos.length} fotos</span>` : ''}</div>`;
-    zoom.dataset.i = 0;
-    zoom.hidden = false;
-    // Ao lado da foto, sem sair da tela
-    const r = thumb.getBoundingClientRect();
-    const larg = 300, alt = zoom.offsetHeight || 420;
-    let x = r.right + 14;
-    if (x + larg > innerWidth - 12) x = Math.max(12, r.left - larg - 14);
-    const y = Math.min(Math.max(12, r.top + r.height / 2 - alt / 2), innerHeight - alt - 12);
-    zoom.style.left = x + 'px';
-    zoom.style.top = Math.max(12, y) + 'px';
-    requestAnimationFrame(() => zoom.classList.add('visivel'));
-    clearInterval(zoomTimer);
-    if (fotos.length > 1) zoomTimer = setInterval(() => mostrarFotoZoom(Number(zoom.dataset.i) + 1), 1300);
-  }
-  function fecharZoom() {
-    clearInterval(zoomTimer);
-    zoomAlvo = null;
-    zoom.classList.remove('visivel');
-    zoom.hidden = true;
-  }
-  if (window.matchMedia('(hover: hover)').matches) {
-    corpo.addEventListener('mouseover', (e) => {
-      const t = e.target.closest('.thumb');
-      if (t && t !== zoomAlvo && t.querySelector('img')) abrirZoom(t);
-    });
-    corpo.addEventListener('mouseout', (e) => {
-      const t = e.target.closest('.thumb');
-      if (t && !t.contains(e.relatedTarget)) fecharZoom();
-    });
-    window.addEventListener('scroll', fecharZoom, { passive: true });
-  }
+  App.zoomFotos(corpo, (t) => {
+    const link = t.closest('[data-pid]');
+    return link && produtos.find((x) => x.id === link.dataset.pid);
+  });
 
   /* ---------- Eventos ---------- */
   form.addEventListener('submit', (e) => e.preventDefault());

@@ -78,7 +78,7 @@ App.aoIniciar(async () => {
       const naFila = qtdNaFila(p.id);
       const temNaFila = fila.some((f) => f.produtoId === p.id);
       return `
-      <li class="etq-produto ${temNaFila ? 'na-fila' : ''}">
+      <li class="etq-produto ${temNaFila ? 'na-fila' : ''}" data-pid="${p.id}">
         ${App.thumb(p)}
         <div class="etq-produto-info">
           <strong>${App.escapeHtml(p.nome)}</strong>
@@ -155,7 +155,7 @@ App.aoIniciar(async () => {
       };
       return `
       <article class="etq-grupo">
-        <header class="etq-grupo-cabecalho">
+        <header class="etq-grupo-cabecalho" data-pid="${p.id}">
           ${App.thumb(p)}
           <div class="etq-produto-info">
             <strong>${App.escapeHtml(p.nome)}</strong>
@@ -500,6 +500,10 @@ App.aoIniciar(async () => {
     modoQtd = b.dataset.qtdModo;
     document.querySelectorAll('[data-qtd-modo]').forEach((x) => x.setAttribute('aria-checked', String(x === b)));
   }));
+  // Foto maior ao passar o mouse (igual em Produtos)
+  const produtoDaThumb = (t) => { const el = t.closest('[data-pid]'); return el && produtoPorId[el.dataset.pid]; };
+  App.zoomFotos($('etq-produtos'), produtoDaThumb);
+  App.zoomFotos($('fila'), produtoDaThumb);
   $('etq-produtos').addEventListener('click', (e) => {
     const b = e.target.closest('[data-add]');
     if (!b) return;
