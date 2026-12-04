@@ -615,7 +615,8 @@
         ${fotos.length > 8
           ? `<div class="galeria-contador" id="galeria-contador"><b>1</b> / ${fotos.length}</div>`
           : `<div class="galeria-pontos" id="galeria-pontos">${fotos.map((_, i) => `<span class="${i ? '' : 'ativo'}"></span>`).join('')}</div>`}` : ''}
-      <span class="galeria-lupa" aria-hidden="true">⤢</span>`;
+      <span class="galeria-lupa" aria-hidden="true">⤢</span>
+      <button type="button" class="foto-baixar" id="galeria-baixar" aria-label="Baixar foto" title="Baixar foto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></button>`;
   }
   function ligarGaleria() {
     const trilho = $('galeria-trilho');
@@ -633,7 +634,47 @@
       trilho.scrollTo({ left: (atual() + Number(b.dataset.galeria)) * trilho.clientWidth, behavior: 'smooth' });
     }));
     trilho.addEventListener('click', (e) => { const img = e.target.closest('img'); if (img) abrirZoom(img.src); });
+    $('galeria-baixar').addEventListener('click', (e) => {
+      e.stopPropagation();
+      const i = atual();
+      const img = trilho.querySelectorAll('img')[i];
+      if (img) baixarFoto(img.src, i + 1);
+    });
   }
+  /* ---------- Baixar foto (qualquer visitante) ---------- */
+  // Cloudinary: tira os recortes do catálogo e pede o arquivo original em JPG, como download.
+  // Foto pintada na cor escolhida (data:) baixa como está; outra origem: tenta baixar, senão abre.
+  async function baixarFoto(src, n) {
+    if (!src) return;
+    const base = String((aberta && aberta.nome) || 'foto').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'foto';
+    const nome = n ? `${base}-${n}` : base;
+    const clicar = (href, download) => {
+      const a = document.createElement('a');
+      a.href = href;
+      if (download) a.download = download;
+      a.rel = 'noopener';
+      document.body.appendChild(a); a.click(); a.remove();
+    };
+    if (src.startsWith('data:')) return clicar(src, nome + (src.startsWith('data:image/png') ? '.png' : '.jpg'));
+    if (src.includes('/image/upload/')) {
+      const anexo = `/image/upload/fl_attachment:${nome}/f_jpg,q_auto:best/`;
+      const comVersao = /\/image\/upload\/(?:[^/]+\/)*?(v\d+\/)/;
+      const url = comVersao.test(src)
+        ? src.replace(comVersao, anexo + '$1')
+        : src.replace(/\/image\/upload\/(f_auto,q_auto\/)?/, anexo);
+      return clicar(url);
+    }
+    try {
+      const blob = await (await fetch(src)).blob();
+      const link = URL.createObjectURL(blob);
+      clicar(link, nome + '.' + ((blob.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg')));
+      setTimeout(() => URL.revokeObjectURL(link), 5000);
+    } catch (e) {
+      window.open(src, '_blank', 'noopener');
+    }
+  }
+
   function abrirZoom(src) {
     const area = $('zoom-area');
     area.classList.remove('ampliada');
@@ -668,6 +709,11 @@
       ultimoToque = agora;
     });
     $('zoom-fechar').addEventListener('click', () => fecharZoom());
+    $('zoom-baixar').addEventListener('click', () => {
+      const trilho = $('galeria-trilho');
+      const i = trilho ? Math.round(trilho.scrollLeft / trilho.clientWidth) + 1 : 0;
+      baixarFoto($('zoom-img').src, i);
+    });
   })();
 
   /* ---------- Peça (escolher cor, tamanho e quantidade) ---------- */
