@@ -420,8 +420,19 @@
     const ordem = $('ordem').value;
     if (ordem !== 'novos') lista = [...lista].sort((a, b) => esgotada(a) - esgotada(b) || ((precoDe(a) ?? 0) - (precoDe(b) ?? 0)) * (ordem === 'menor' ? 1 : -1));
     $('contagem').textContent = `${q ? `Busca: “${$('q').value.trim()}”` : soFavoritos ? 'Seus favoritos' : categoria || 'Todas as peças'} · ${lista.length} peça${lista.length === 1 ? '' : 's'}`;
-    $('grade').innerHTML = lista.map(cardHtml).join('');
-    ligarCards($('grade'));
+    // Se a cliente já está no meio das peças e a lista encolhe (outra categoria, busca,
+    // favoritos), a página fica mais curta e o navegador para no rodapé. Então, depois
+    // de trocar, volta para o começo da lista, com as categorias à vista logo abaixo do topo.
+    const grade = $('grade');
+    const filtros = document.querySelector('.filtros');
+    const topo = document.querySelector('.topo');
+    const acimaDaLista = () => (topo ? topo.offsetHeight : 0) + filtros.offsetHeight + (parseFloat(getComputedStyle(filtros).marginBottom) || 0);
+    const dentroDaLista = filtros && grade.getBoundingClientRect().top < acimaDaLista() - 1;
+    grade.innerHTML = lista.map(cardHtml).join('');
+    ligarCards(grade);
+    if (dentroDaLista) {
+      window.scrollTo({ top: Math.max(0, grade.getBoundingClientRect().top + window.scrollY - acimaDaLista()), behavior: 'instant' });
+    }
     $('estado').hidden = !!lista.length;
     $('estado').textContent = soFavoritos ? 'Toque no ♡ das peças que você gostar.' : cat.produtos.length ? 'Nenhuma peça encontrada.' : 'Novidades chegando em breve.';
   }
