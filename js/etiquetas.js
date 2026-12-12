@@ -15,6 +15,7 @@ App.aoIniciar(async () => {
   const produtoPorId = Object.fromEntries(produtos.map((p) => [p.id, p]));
   let fila = [];          // [{produtoId, sku, qtd}]
   let modoQtd = 'estoque';
+  const rapido = {};      // última escolha do "Imprimir só" de cada peça: {tamanho, cor, qtd}
 
 
   /* ---------- Código de barras ---------- */
@@ -44,7 +45,8 @@ App.aoIniciar(async () => {
     const p = produtoPorId[produtoId];
     if (!p) return;
     p.variacoes.forEach((v) => {
-      const qtd = modo === 'um' ? 1 : Math.max(0, v.estoque);
+      // estoque = uma por peça · um = 1 de cada · escolher = tudo 0 (a pessoa preenche só o que quer)
+      const qtd = modo === 'escolher' ? 0 : modo === 'um' ? 1 : Math.max(0, v.estoque);
       const existente = fila.find((f) => f.sku === v.sku);
       if (existente) existente.qtd = qtd;
       else fila.push({ produtoId: p.id, sku: v.sku, qtd });
@@ -142,6 +144,8 @@ App.aoIniciar(async () => {
       const tamanhos = [...new Set(p.variacoes.map((v) => v.tamanho))];
       const cores = [...new Set(p.variacoes.map((v) => v.cor))];
       const totalProduto = lista.reduce((s, i) => s + i.qtd, 0);
+      const r = rapido[p.id] || {};
+      const sel = (a, b) => (a === b ? ' selected' : '');
       const celula = (t, c) => {
         const v = p.variacoes.find((x) => x.tamanho === t && x.cor === c);
         if (!v) return '<td class="grade-celula inexistente">·</td>';
@@ -164,9 +168,28 @@ App.aoIniciar(async () => {
           <div class="flex gap-2" style="flex-wrap:wrap">
             <button type="button" class="btn btn-fantasma" data-todos="${p.id}" data-modo="estoque" title="Uma etiqueta para cada peça em estoque">Todo o estoque</button>
             <button type="button" class="btn btn-fantasma" data-todos="${p.id}" data-modo="um" title="Uma etiqueta de cada tamanho/cor">1 de cada</button>
+            <button type="button" class="btn btn-fantasma" data-todos="${p.id}" data-modo="escolher" title="Tudo em 0, para preencher só o que quiser">Zerar</button>
             <button type="button" class="btn-icone perigo" data-remover="${p.id}" aria-label="Tirar ${App.escapeHtml(p.nome)} da fila" title="Tirar da fila"><i data-lucide="trash-2"></i></button>
           </div>
         </header>
+        <form class="etq-rapido" data-rapido="${p.id}">
+          <span class="etq-rapido-rotulo">Imprimir só</span>
+          <label class="sr-only" for="r-tam-${p.id}">Tamanho</label>
+          <select class="select" id="r-tam-${p.id}" name="tamanho">
+            ${tamanhos.length > 1 ? '<option value="">Todos os tamanhos</option>' : ''}
+            ${tamanhos.map((t) => `<option value="${App.escapeHtml(t)}"${sel(t, r.tamanho)}>Tam. ${App.escapeHtml(t)}</option>`).join('')}
+          </select>
+          ${cores.length > 1 ? `<label class="sr-only" for="r-cor-${p.id}">Cor</label>
+          <select class="select" id="r-cor-${p.id}" name="cor">
+            <option value="">Todas as cores</option>
+            ${cores.map((c) => `<option value="${App.escapeHtml(c)}"${sel(c, r.cor)}>${App.escapeHtml(c)}</option>`).join('')}
+          </select>` : ''}
+          <label class="etq-rapido-qtd">
+            <input class="input" type="number" name="qtd" min="1" max="999" inputmode="numeric" value="${r.qtd || 1}" aria-label="Quantidade de etiquetas">
+            <span>etiqueta(s)</span>
+          </label>
+          <button type="submit" class="btn btn-secundario">Aplicar</button>
+        </form>
         <div class="tabela-wrap">
           <table class="grade-estoque etq-grade">
             <thead><tr><th scope="col">Cor \\ Tamanho</th>${tamanhos.map((t) => `<th scope="col">${App.escapeHtml(t)}</th>`).join('')}</tr></thead>
@@ -191,6 +214,27 @@ App.aoIniciar(async () => {
       inp.closest('td').classList.toggle('zerada', !(parseInt(inp.value, 10) > 0));
     });
     $('fila').querySelectorAll('[data-todos]').forEach((b) => b.addEventListener('click', () => { adicionarProduto(b.dataset.todos, b.dataset.modo); desenharFila(); }));
+    // "Imprimir só": o tamanho/cor escolhido fica com a quantidade digitada; o resto da peça vai para 0
+    $('fila').querySelectorAll('[data-rapido]').forEach((form) => form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const p = produtoPorId[form.dataset.rapido];
+      if (!p) return;
+      const tam = form.tamanho.value;
+      const cor = form.cor ? form.cor.value : '';
+      const qtd = Math.max(1, Math.min(999, parseInt(form.qtd.value, 10) || 1));
+      rapido[p.id] = { tamanho: tam, cor, qtd };
+      let n = 0;
+      p.variacoes.forEach((v) => {
+        const escolhida = (!tam || v.tamanho === tam) && (!cor || v.cor === cor);
+        if (escolhida) n++;
+        let f = fila.find((x) => x.sku === v.sku);
+        if (!f) { f = { produtoId: p.id, sku: v.sku, qtd: 0 }; fila.push(f); }
+        f.qtd = escolhida ? qtd : 0;
+      });
+      const filtro = [tam && `tam. ${tam}`, cor].filter(Boolean).join(' · ') || 'todos';
+      App.toast(n ? `${p.nome}: ${qtd * n} etiqueta(s) (${filtro}).` : 'Não existe essa combinação de tamanho e cor.', n ? 'sucesso' : 'aviso');
+      desenharFila();
+    }));
     $('fila').querySelectorAll('[data-remover]').forEach((b) => b.addEventListener('click', () => {
       fila = fila.filter((f) => f.produtoId !== b.dataset.remover);
       desenharFila();
@@ -510,6 +554,13 @@ App.aoIniciar(async () => {
     adicionarProduto(b.dataset.add);
     desenharFila();
     const p = produtoPorId[b.dataset.add];
+    if (modoQtd === 'escolher') {
+      // Leva direto ao "Imprimir só" da peça, com o tamanho já em foco
+      const form = $('fila').querySelector(`[data-rapido="${p.id}"]`);
+      if (form) { form.scrollIntoView({ behavior: 'smooth', block: 'center' }); form.tamanho.focus({ preventScroll: true }); }
+      App.toast(`${p.nome} na fila: escolha o tamanho e a quantidade.`);
+      return;
+    }
     App.toast(`${p.nome}: ${qtdNaFila(p.id)} etiqueta(s) na fila.`);
   });
   $('etq-termo').addEventListener('input', App.debounce(desenharProdutos, 120));

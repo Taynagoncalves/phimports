@@ -800,6 +800,13 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--cor-destaque);
 .etq-grupo { padding: var(--esp-4) var(--esp-6) var(--esp-5); }
 .etq-grupo-cabecalho { display: flex; align-items: center; gap: var(--esp-3); flex-wrap: wrap; margin-bottom: var(--esp-3); }
 .etq-grupo-cabecalho .btn { min-height: 32px; }
+/* "Imprimir só": tamanho, cor e quantidade de uma vez */
+.etq-rapido { display: flex; align-items: center; gap: var(--esp-2); flex-wrap: wrap; margin-bottom: var(--esp-3); padding: var(--esp-2) var(--esp-3); border: 1px dashed var(--cor-borda-forte); border-radius: var(--raio-sm); background: var(--cor-superficie); }
+.etq-rapido-rotulo { font-size: var(--fs-sm); font-weight: var(--fw-semi); }
+.etq-rapido .select { width: auto; min-width: 130px; height: 36px; }
+.etq-rapido-qtd { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--cor-texto-2); }
+.etq-rapido-qtd .input { width: 72px; height: 36px; text-align: center; font-weight: var(--fw-semi); }
+.etq-rapido .btn { min-height: 36px; }
 .etq-grade td.etq-celula { padding: 2px; text-align: center; }
 .etq-celula .input {
   width: 64px; min-height: 36px; padding: 4px 6px;
