@@ -593,9 +593,18 @@
 .pdv-qtd.ativo input, .pdv-qtd.ativo span { color: var(--cor-destaque-forte); }
 .pdv-btn-consulta { height: 56px; border-radius: var(--raio); padding: 0 var(--esp-4); }
 .pdv-btn-consulta kbd { margin-left: 2px; }
+/* Cobrança manual (item sem cadastro): em destaque, ao lado do Consultar */
+.pdv-btn-avulso { border: 1.5px solid var(--cor-texto); color: var(--cor-texto); font-weight: var(--fw-bold); }
+.pdv-btn-avulso:hover { border-color: var(--cor-texto); background: var(--cor-fundo-2); color: var(--cor-texto); }
+.pdv-btn-avulso .avulso-extra { display: none; }
+@media (max-width: 1279px) { .pdv-btn-consulta kbd { display: none; } }
 @media (max-width: 640px) {
   .pdv-btn-consulta span, .pdv-btn-consulta kbd { display: none; }
   .pdv-btn-consulta { padding: 0 14px; }
+  /* Celular: o Item avulso ganha uma linha inteira, com o nome, para não passar despercebido */
+  .pdv-entrada { flex-wrap: wrap; }
+  .pdv-btn-avulso { flex: 1 0 100%; order: 5; height: 46px; justify-content: center; }
+  .pdv-btn-avulso span, .pdv-btn-avulso .avulso-extra { display: inline; }
 }
 
 /* Visor do último item */

@@ -371,7 +371,7 @@ App.aoIniciar(async () => {
           <span class="ultimo-icone"><i data-lucide="scan-barcode"></i></span>
           <div>
             <strong>${carrinho.length ? 'Pronto para o próximo item' : (caixa ? 'Caixa livre' : 'Caixa fechado')}</strong>
-            <span>${caixa ? 'Leia o código de barras da peça ou pressione F2 para consultar.' : 'Abra o caixa para começar a vender.'}</span>
+            <span>${caixa ? 'Leia o código de barras da peça ou pressione F2 para consultar. Peça sem cadastro? Use “Item avulso” (F6).' : 'Abra o caixa para começar a vender.'}</span>
           </div>
         </div>`;
       return;
@@ -1099,6 +1099,7 @@ App.aoIniciar(async () => {
     else abrirConsulta(termo);
   });
   $('btn-consultar').addEventListener('click', () => abrirConsulta(inputBusca.value.trim()));
+  $('btn-avulso').addEventListener('click', () => abrirAvulso());
   // O formulário tem dois campos e nenhum botão de enviar: o navegador não envia sozinho no Enter
   inputBusca.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.defaultPrevented) { e.preventDefault(); $('form-busca').requestSubmit(); } });
 
