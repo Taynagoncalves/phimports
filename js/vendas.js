@@ -155,7 +155,7 @@ App.aoIniciar(async () => {
           <span class="venda-hora">${new Date(v.data).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
           <span class="venda-principal">
             <span class="venda-titulo"><strong>#${v.numero}</strong> · ${App.escapeHtml(v.clienteNome)}</span>
-            <span class="venda-itens">${v.itens.map((i) => `${i.qtd}× ${App.escapeHtml(i.nome)} (${App.escapeHtml(i.tamanho)})`).join(', ')}</span>
+            <span class="venda-itens">${v.itens.map((i) => `${i.qtd}× ${App.escapeHtml(i.nome)}${i.avulso ? '' : ` (${App.escapeHtml(i.tamanho)})`}`).join(', ')}</span>
           </span>
           <span class="venda-pagamento">${[...new Set(v.pagamentos.map((p) => p.forma))].map((f) => `<span class="pag-icone" title="${App.FORMAS_CURTAS[f] || f}"><i data-lucide="${iconeForma(f)}"></i></span>`).join('')}<span class="texto-xs texto-2">${App.nomePagamento(v)}</span></span>
           <span class="venda-status">${App.badgeStatus(v.status)}</span>
@@ -225,8 +225,8 @@ App.aoIniciar(async () => {
             <tbody>
               ${venda.itens.map((i) => `
                 <tr>
-                  <td class="cel-principal"><div class="negrito">${App.escapeHtml(i.nome)}</div><div class="texto-xs texto-3 mono">${App.escapeHtml(i.sku)}</div></td>
-                  <td data-label="Variação"><span class="flex items-center gap-2" style="justify-content:inherit">${App.bolinhaCor(i.cor)}${App.escapeHtml(i.tamanho)} · ${App.escapeHtml(i.cor)}</span></td>
+                  <td class="cel-principal"><div class="negrito">${App.escapeHtml(i.nome)}</div><div class="texto-xs texto-3 mono">${i.avulso ? 'Item avulso (sem cadastro)' : App.escapeHtml(i.sku)}</div></td>
+                  <td data-label="Variação">${i.avulso ? '<span class="texto-3">—</span>' : `<span class="flex items-center gap-2" style="justify-content:inherit">${App.bolinhaCor(i.cor)}${App.escapeHtml(i.tamanho)} · ${App.escapeHtml(i.cor)}</span>`}</td>
                   <td data-label="Qtd." class="num">${i.qtd}</td>
                   <td data-label="Unitário" class="num">${App.formatarMoeda(i.preco)}</td>
                   <td data-label="Total" class="num negrito">${App.formatarMoeda(i.preco * i.qtd)}</td>

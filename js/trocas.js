@@ -77,7 +77,7 @@ App.aoIniciar(async () => {
             <div class="negrito">${r$(v.total)}</div>
           </div>
           <div class="troca-pecas">${v.itens.map((i) => `
-            <span class="tag ${i.sku === skuAchado ? 'troca-peca-achada' : ''}">${App.bolinhaCor(i.cor)} ${i.qtd}× ${e(i.nome)} · ${e(i.tamanho)}</span>`).join('')}
+            <span class="tag ${i.sku === skuAchado ? 'troca-peca-achada' : ''}">${i.avulso ? '' : App.bolinhaCor(i.cor) + ' '}${i.qtd}× ${e(i.nome)}${i.avulso ? ' · avulso' : ' · ' + e(i.tamanho)}</span>`).join('')}
           </div>
           <button type="button" class="btn btn-primario btn-sm" data-trocar="${v.id}"><i data-lucide="repeat"></i>Trocar peças</button>
         </article>`).join('')}

@@ -155,7 +155,7 @@
           <li class="lista-item">
             <div class="info">
               <div class="titulo"><a href="vendas.html?venda=${v.id}">#${v.numero}</a> · ${App.formatarData(v.data)}</div>
-              <div class="sub">${v.itens.map((i) => `${i.qtd}× ${App.escapeHtml(i.nome)} (${App.escapeHtml(i.tamanho)})`).join(', ')}</div>
+              <div class="sub">${v.itens.map((i) => `${i.qtd}× ${App.escapeHtml(i.nome)}${i.avulso ? '' : ` (${App.escapeHtml(i.tamanho)})`}`).join(', ')}</div>
             </div>
             ${v.status !== 'concluida' ? App.badgeStatus(v.status) : ''}
             <span class="valor">${r$(v.total)}</span>

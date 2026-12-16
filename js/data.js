@@ -1517,6 +1517,10 @@
     if (dados.pedidoId && (!pedido || !PEDIDO_ABERTO.includes(pedido.status))) return falhar('Este pedido online não está mais em aberto.');
     const reservas = reservasPorSku(dados.pedidoId || null);
     for (const it of dados.itens) {
+      if (it && it.avulso) {
+        if (!itemAvulso(it)) return falhar('Item avulso inválido: informe a descrição, um valor maior que zero e a quantidade.');
+        continue;   // sem cadastro: não tem estoque para conferir
+      }
       const achado = acharVariacao(it.sku);
       if (!achado) return falhar(`Item ${it.sku} não encontrado.`);
       if (achado.variacao.estoque < it.qtd) return falhar(`Estoque insuficiente para ${achado.produto.nome} (${achado.variacao.tamanho}/${achado.variacao.cor}).`);
@@ -1528,10 +1532,12 @@
     //    nunca confiando no preço que veio da tela.
     const numero = Math.max(1000, ...db.vendas.map((v) => v.numero)) + 1;
     const calc = calcularCarrinhoInterno(dados.itens);
+    if (calc.itens.length !== dados.itens.length) return falhar('Algum item da venda não foi encontrado. Confira o carrinho.');
     const itens = calc.itens.map((i) => ({
       produtoId: i.produtoId, sku: i.sku, nome: i.nome, tamanho: i.tamanho, cor: i.cor, qtd: i.qtd,
       preco: i.preco, precoOriginal: i.precoOriginal, custo: i.custo,
-      promocao: i.promocao || null
+      promocao: i.promocao || null,
+      ...(i.avulso ? { avulso: true, categoria: i.categoria } : {})
     }));
     const subtotal = calc.subtotal;
     const descontoPromocao = calc.descontoPromocao;      // "leve X pague Y"
@@ -1660,6 +1666,7 @@
 
     // 3) Baixa estoque e registra saídas
     itens.forEach((it) => {
+      if (it.avulso) return;   // item avulso não tem estoque
       acharVariacao(it.sku).variacao.estoque -= it.qtd;
       db.movimentacoes.push({ id: gerarId('m'), data: venda.data, tipo: 'saida', produtoId: it.produtoId, sku: it.sku, quantidade: it.qtd, motivo: `Venda #${numero}`, usuarioId: venda.vendedorId });
     });
@@ -1924,6 +1931,12 @@
   function calcularCarrinhoInterno(entrada) {
     const ativas = promocoesAtivas();
     const itens = (entrada || []).map((it) => {
+      // Item avulso (cobrança manual de peça sem cadastro): nome e valor digitados no caixa,
+      // sem estoque e fora das promoções
+      if (it && it.avulso) {
+        const av = itemAvulso(it);
+        return av ? { ...av, precoOriginal: av.preco, custo: 0, promocao: null } : null;
+      }
       const achado = acharVariacao(it.sku);
       if (!achado) return null;
       const { produto, variacao } = achado;
@@ -1939,7 +1952,7 @@
     ativas.filter((p) => p.tipo === 'leve-pague').forEach((p) => {
       const leve = Number(p.leve), pague = Number(p.pague);
       if (!(leve >= 2 && pague >= 1 && pague < leve)) return;
-      const elegiveis = itens.filter((i) => !i.promocao && !usados.has(i.sku) && promoAplica(p, db.produtos.find((x) => x.id === i.produtoId)));
+      const elegiveis = itens.filter((i) => !i.avulso && !i.promocao && !usados.has(i.sku) && promoAplica(p, db.produtos.find((x) => x.id === i.produtoId)));
       const unidades = [];
       elegiveis.forEach((i) => { for (let k = 0; k < i.qtd; k++) unidades.push(i); });
       if (unidades.length < leve) return;
@@ -1959,6 +1972,16 @@
     const subtotal = arred(itens.reduce((s, i) => s + i.preco * i.qtd, 0));
     const descontoPromocao = arred(descontosPromocao.reduce((s, d) => s + d.valor, 0));
     return { itens, descontosPromocao, subtotal, descontoPromocao, total: arred(subtotal - descontoPromocao) };
+  }
+
+  /** Item avulso limpo e validado (null se inválido). sku próprio "AVULSO-…" para trocas acharem o item. */
+  function itemAvulso(it) {
+    const nome = String(it.nome || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+    const preco = arred(Number(it.preco));
+    const qtd = Math.floor(Number(it.qtd));
+    const sku = /^AVULSO-[A-Z0-9]{4,16}$/.test(String(it.sku || '')) ? String(it.sku) : 'AVULSO-' + Math.random().toString(36).slice(2, 10).toUpperCase();
+    if (!nome || !(preco > 0) || preco > 100000 || !(qtd >= 1 && qtd <= 999)) return null;
+    return { avulso: true, produtoId: null, sku, nome, tamanho: '', cor: '', categoria: String(it.categoria || '').trim().slice(0, 40), qtd, preco };
   }
 
   /** Para o PDV mostrar preços e promoções do carrinho (a venda recalcula ao gravar) */
@@ -2591,8 +2614,10 @@
     // NCM de cada item: o do produto ou, se vazio, o padrão da categoria
     const itensFiscais = [];
     for (const it of venda.itens) {
-      const p = db.produtos.find((x) => x.id === it.produtoId);
+      // Item avulso: usa o NCM padrão da categoria escolhida no caixa
+      const p = it.avulso ? { categoria: it.categoria } : db.produtos.find((x) => x.id === it.produtoId);
       const ncm = ncmDoProduto(p);
+      if (!ncm && it.avulso) return falhar(`O item avulso "${it.nome}" está sem NCM: a categoria ${it.categoria ? `"${it.categoria}"` : '(nenhuma)'} não tem NCM padrão. Configure em Configurações → Dados fiscais (NCM por categoria).`);
       if (!ncm) return falhar(`O produto "${it.nome}" está sem NCM. Informe no cadastro do produto ou em Configurações → Dados fiscais (NCM por categoria).`);
       itensFiscais.push({ sku: it.sku, ncm, cfop: db.fiscal.tributacao.cfop });
     }
@@ -3142,13 +3167,15 @@
         custo += c;
         pecas += qtd;
         porDia[dia].lucro += receita - c;
-        const p = db.produtos.find((x) => x.id === it.produtoId);
-        const cat = p ? p.categoria : 'Outros';
+        const p = it.avulso ? null : db.produtos.find((x) => x.id === it.produtoId);
+        const cat = p ? p.categoria : (it.avulso && it.categoria) || 'Outros';
         porCategoria[cat] = (porCategoria[cat] || 0) + receita;
-        porProduto[it.produtoId] = porProduto[it.produtoId] || { produtoId: it.produtoId, nome: it.nome, categoria: cat, quantidade: 0, total: 0, lucro: 0 };
-        porProduto[it.produtoId].quantidade += qtd;
-        porProduto[it.produtoId].total += receita;
-        porProduto[it.produtoId].lucro += receita - c;
+        // Itens avulsos (sem cadastro) entram juntos numa linha só no ranking de produtos
+        const chave = it.avulso ? 'avulso' : it.produtoId;
+        porProduto[chave] = porProduto[chave] || { produtoId: it.avulso ? null : it.produtoId, nome: it.avulso ? 'Itens avulsos (sem cadastro)' : it.nome, categoria: it.avulso ? 'Avulso' : cat, quantidade: 0, total: 0, lucro: 0 };
+        porProduto[chave].quantidade += qtd;
+        porProduto[chave].total += receita;
+        porProduto[chave].lucro += receita - c;
       });
     });
 

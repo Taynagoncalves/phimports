@@ -642,6 +642,10 @@
 .tabela-itens .item-num { font-family: var(--fonte-mono); font-size: 12px; color: var(--cor-texto-3); }
 .tabela-itens .item-nome { font-weight: var(--fw-semi); }
 .tabela-itens .item-sub { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--fs-xs); color: var(--cor-texto-3); }
+/* Cobrança manual (item avulso, sem cadastro) */
+.tag-avulso { display: inline-block; padding: 1px 7px; border-radius: var(--raio-pill); background: var(--cor-info-suave); color: var(--cor-info); font-size: 10.5px; font-weight: var(--fw-semi); text-transform: uppercase; letter-spacing: .03em; }
+.form-avulso { display: grid; gap: var(--esp-4); }
+.form-avulso p { margin: 0; }
 .tabela-itens .item-promo { display: flex; align-items: center; gap: 4px; font-size: var(--fs-xs); color: var(--cor-sucesso); margin-top: 2px; }
 .tabela-itens .item-promo svg { width: 13px; height: 13px; }
 .tabela-itens .item-total { font-weight: var(--fw-bold); }
@@ -661,7 +665,13 @@
 }
 
 /* Teclas de atalho */
-.teclas-atalho { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+/* 6 atalhos + F9 Finalizar (um pouco mais largo), todos numa linha */
+.teclas-atalho { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(0, 1.5fr); gap: 6px; }
+/* Tela média: duas linhas de 4 (Finalizar ocupa dois espaços), para os nomes não cortarem */
+@media (max-width: 1279px) {
+  .teclas-atalho { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .teclas-atalho .tecla-destaque { grid-column: span 2; }
+}
 .tabela-itens th.texto-centro { text-align: center; }
 .teclas-atalho button {
   display: inline-flex; align-items: center; gap: 8px;

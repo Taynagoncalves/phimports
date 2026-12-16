@@ -1430,7 +1430,7 @@
       ${venda.itens.map((it, i) => `
         <div class="c-item">
           ${op.codigo || nota ? `<div>${String(i + 1).padStart(3, '0')} ${e(it.sku)}</div>` : ''}
-          <div>${op.codigo || nota ? '' : `${String(i + 1).padStart(2, '0')} `}${e(it.nome)} ${e(it.tamanho)}/${e(it.cor)}</div>
+          <div>${op.codigo || nota ? '' : `${String(i + 1).padStart(2, '0')} `}${e(it.nome)}${it.avulso ? '' : ` ${e(it.tamanho)}/${e(it.cor)}`}</div>
           <div class="c-linha"><span>${it.qtd} UN x ${m(it.preco)}</span><span>${m(it.qtd * it.preco)}</span></div>
         </div>`).join('')}
       <div class="c-sep"></div>
@@ -1677,7 +1677,7 @@
                 <input type="checkbox" id="dev-${idx}" data-idx="${idx}" checked>
                 <label for="dev-${idx}" style="flex:1;min-width:0">
                   <span class="negrito texto-sm">${App.escapeHtml(i.nome)}</span><br>
-                  <span class="texto-xs texto-3">${App.escapeHtml(i.tamanho)} · ${App.escapeHtml(i.cor)} · ${App.formatarMoeda(i.preco)}</span>
+                  <span class="texto-xs texto-3">${i.avulso ? 'Item avulso' : `${App.escapeHtml(i.tamanho)} · ${App.escapeHtml(i.cor)}`} · ${App.formatarMoeda(i.preco)}</span>
                 </label>
                 <label class="sr-only" for="dev-qtd-${idx}">Quantidade de ${App.escapeHtml(i.nome)}</label>
                 <select class="select" id="dev-qtd-${idx}" data-qtd="${idx}" style="width:84px">

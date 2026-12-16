@@ -2,7 +2,7 @@
    pdv.js — Frente de caixa (estilo caixa de loja)
    Leitura por código de barras com multiplicador de quantidade, visor do
    último item, lista de itens estilo cupom, visor do total, teclas de
-   atalho (F2 consultar, F3 quantidade, F4 cliente, F8 desconto, Del remover,
+   atalho (F2 consultar, F3 quantidade, F4 cliente, F6 item avulso, F8 desconto, Del remover,
    F9 finalizar), pagamento dividido, exige caixa aberto, nota e comprovante.
    ========================================================================== */
 App.aoIniciar(async () => {
@@ -253,12 +253,89 @@ App.aoIniciar(async () => {
     return true;
   }
 
+  /* ---------- Cobrança manual (item avulso, sem cadastro) — F6 ----------
+     Nome e valor digitados na hora. Não mexe no estoque e não entra em promoções.
+     A categoria serve para a nota fiscal (NCM padrão da categoria) e para os relatórios. */
+  const novoSkuAvulso = () => 'AVULSO-' + Math.random().toString(36).slice(2, 10).toUpperCase();
+  function categoriaMaisComum() {
+    const n = {};
+    produtos.forEach((p) => { if (p.categoria) n[p.categoria] = (n[p.categoria] || 0) + 1; });
+    return Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+  }
+  function abrirAvulso() {
+    const categorias = [...new Set(produtos.map((p) => p.categoria).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const padrao = ultimaCategoriaAvulso || categoriaMaisComum();
+    const qtdPadrao = Math.max(1, parseInt(inputQtd.value, 10) || 1);
+    const { el, fechar } = App.abrirModal({
+      titulo: 'Cobrança manual',
+      tamanho: 'sm',
+      corpo: `
+        <form id="form-avulso" class="form-avulso" novalidate>
+          <p class="texto-sm texto-3" style="margin:0 0 12px">Para uma peça sem cadastro. Não mexe no estoque.</p>
+          <div class="campo">
+            <label for="av-nome">Descrição do item</label>
+            <input class="input" id="av-nome" maxlength="80" placeholder="Ex.: Cinto de couro" autocomplete="off" required>
+          </div>
+          <div class="grid-2">
+            <div class="campo">
+              <label for="av-valor">Valor unitário</label>
+              <div class="input-grupo"><span class="prefixo">R$</span><input class="input" id="av-valor" inputmode="decimal" data-mascara="moeda" placeholder="0,00" required></div>
+            </div>
+            <div class="campo">
+              <label for="av-qtd">Quantidade</label>
+              <input class="input" id="av-qtd" type="number" min="1" max="999" inputmode="numeric" value="${qtdPadrao}">
+            </div>
+          </div>
+          ${categorias.length ? `<div class="campo">
+            <label for="av-cat">Categoria <span class="texto-3">(para a nota fiscal e os relatórios)</span></label>
+            <select class="select" id="av-cat">${categorias.map((c) => `<option value="${App.escapeHtml(c)}"${c === padrao ? ' selected' : ''}>${App.escapeHtml(c)}</option>`).join('')}</select>
+          </div>` : ''}
+          <p class="texto-sm" id="av-erro" role="alert" style="color:var(--cor-perigo);margin:8px 0 0"></p>
+          <button type="submit" hidden></button>
+        </form>`,
+      acoes: [
+        { texto: 'Cancelar', classe: 'btn-fantasma' },
+        { texto: 'Adicionar à venda', classe: 'btn-primario', icone: 'plus', aoClicar: () => enviar() }
+      ],
+      aoFechar: () => setTimeout(() => inputBusca.focus(), 200)
+    });
+    const form = el.querySelector('#form-avulso');
+    function enviar() {
+      const nome = el.querySelector('#av-nome').value.trim().replace(/\s+/g, ' ');
+      const preco = Math.round(App.lerNumero(el.querySelector('#av-valor').value) * 100) / 100;
+      const qtd = parseInt(el.querySelector('#av-qtd').value, 10);
+      const cat = el.querySelector('#av-cat') ? el.querySelector('#av-cat').value : '';
+      const erro = !nome ? ['av-nome', 'Escreva a descrição do item.']
+        : !(preco > 0) ? ['av-valor', 'Informe um valor maior que zero.']
+        : preco > 100000 ? ['av-valor', 'Valor alto demais para um item.']
+        : !(qtd >= 1 && qtd <= 999) ? ['av-qtd', 'A quantidade vai de 1 a 999.'] : null;
+      if (erro) { el.querySelector('#av-erro').textContent = erro[1]; el.querySelector('#' + erro[0]).focus(); somErro(); return; }
+      ultimaCategoriaAvulso = cat;
+      const sku = novoSkuAvulso();
+      carrinho.push({ avulso: true, produtoId: null, sku, nome, categoria: cat, tamanho: '', cor: '', preco, qtd, max: 999, foto: '' });
+      ultimoItem = { sku, nome, tamanho: '', cor: '', qtd, foto: '', produto: null, avulso: true };
+      inputQtd.value = 1;
+      somItem();
+      destacarSku = sku;
+      linhaSel = carrinho.length - 1;
+      fechar();
+      desenharCarrinho();
+      App.toast(`${nome} adicionado: ${qtd} × ${App.formatarMoeda(preco)}.`);
+    }
+    form.addEventListener('submit', (e) => { e.preventDefault(); enviar(); });
+    form.addEventListener('input', () => { el.querySelector('#av-erro').textContent = ''; });   // corrigiu: some o aviso
+  }
+  let ultimaCategoriaAvulso = '';
+
+  /** "P / Azul" de uma peça, ou "Item avulso" para a cobrança manual */
+  const variacaoDe = (i) => (i.avulso ? 'Item avulso (sem cadastro)' : `${i.tamanho}/${i.cor}`);
+
   function removerItem(idx) {
     if (idx < 0 || idx >= carrinho.length) return;
     const [r] = carrinho.splice(idx, 1);
     if (ultimoItem && ultimoItem.sku === r.sku) ultimoItem = null;
     linhaSel = Math.min(idx, carrinho.length - 1);
-    App.toast(`${r.nome} (${r.tamanho}/${r.cor}) removido da venda.`);
+    App.toast(`${r.nome} (${variacaoDe(r)}) removido da venda.`);
     desenharCarrinho();
   }
 
@@ -306,7 +383,7 @@ App.aoIniciar(async () => {
         <div class="ultimo-info">
           <span class="ultimo-rotulo">Último item</span>
           <strong>${App.escapeHtml(naVenda.nome)}</strong>
-          <span class="ultimo-variacao">${App.bolinhaCor(naVenda.cor)} ${App.escapeHtml(naVenda.tamanho)} · ${App.escapeHtml(naVenda.cor)} · <span class="mono">${App.escapeHtml(naVenda.sku)}</span></span>
+          <span class="ultimo-variacao">${naVenda.avulso ? `Cobrança manual · item sem cadastro${naVenda.categoria ? ' · ' + App.escapeHtml(naVenda.categoria) : ''}` : `${App.bolinhaCor(naVenda.cor)} ${App.escapeHtml(naVenda.tamanho)} · ${App.escapeHtml(naVenda.cor)} · <span class="mono">${App.escapeHtml(naVenda.sku)}</span>`}</span>
         </div>
         <div class="ultimo-valores">
           <span>${ultimoItem.qtd} × ${App.formatarMoeda(p.preco)}</span>
@@ -323,7 +400,9 @@ App.aoIniciar(async () => {
     try {
       if (!carrinho.length) { localStorage.removeItem(CHAVE_VENDA_ABERTA); return; }
       localStorage.setItem(CHAVE_VENDA_ABERTA, JSON.stringify({
-        itens: carrinho.map((i) => ({ produtoId: i.produtoId, sku: i.sku, qtd: i.qtd })),
+        itens: carrinho.map((i) => (i.avulso
+          ? { avulso: true, sku: i.sku, nome: i.nome, preco: i.preco, categoria: i.categoria, qtd: i.qtd }
+          : { produtoId: i.produtoId, sku: i.sku, qtd: i.qtd })),
         cliente: $('cliente').value, clienteNome: $('cliente-nome').value,
         desconto: inputDesconto.value, tipoDesconto, salvoEm: Date.now()
       }));
@@ -336,6 +415,14 @@ App.aoIniciar(async () => {
     if (Date.now() - (salvo.salvoEm || 0) > 24 * 3600000) { try { localStorage.removeItem(CHAVE_VENDA_ABERTA); } catch (e) { /* ignora */ } return 0; }
     let n = 0;
     salvo.itens.forEach((it) => {
+      if (it.avulso) {
+        const qtd = Math.floor(Number(it.qtd));
+        const preco = Number(it.preco);
+        if (!it.nome || !(preco > 0) || !(qtd >= 1 && qtd <= 999)) return;
+        carrinho.push({ avulso: true, produtoId: null, sku: it.sku || novoSkuAvulso(), nome: String(it.nome).slice(0, 80), categoria: it.categoria || '', tamanho: '', cor: '', preco, qtd, max: 999, foto: '' });
+        n += qtd;
+        return;
+      }
       const prod = produtos.find((p) => p.id === it.produtoId) || produtos.find((p) => p.variacoes.some((v) => v.sku === it.sku));
       const vari = prod && prod.variacoes.find((v) => v.sku === it.sku);
       const qtd = vari ? Math.min(Number(it.qtd) || 1, vari.estoque) : 0;
@@ -353,11 +440,18 @@ App.aoIniciar(async () => {
   inputDesconto.addEventListener('input', () => guardarVendaAberta());
   ['cliente', 'cliente-nome'].forEach((id) => $(id).addEventListener('change', () => guardarVendaAberta()));
 
+  /** Itens do carrinho no formato que o Data espera (avulso leva nome, valor e categoria) */
+  function itensParaDados() {
+    return carrinho.map((i) => (i.avulso
+      ? { avulso: true, sku: i.sku, nome: i.nome, preco: i.preco, categoria: i.categoria, qtd: i.qtd }
+      : { produtoId: i.produtoId, sku: i.sku, qtd: i.qtd }));
+  }
+
   async function desenharCarrinho() {
     guardarVendaAberta();
     // Recalcula promoções da venda
     const seq = ++calcSeq;
-    const resultado = carrinho.length ? await Data.calcularCarrinho(carrinho.map((i) => ({ sku: i.sku, qtd: i.qtd }))) : null;
+    const resultado = carrinho.length ? await Data.calcularCarrinho(itensParaDados()) : null;
     if (seq !== calcSeq) return; // venda mudou durante o cálculo
     calc = resultado;
     const precoDe = (sku) => (calc ? calc.itens.find((x) => x.sku === sku) : null);
@@ -378,7 +472,9 @@ App.aoIniciar(async () => {
           <td class="item-num">${String(idx + 1).padStart(3, '0')}</td>
           <td>
             <div class="item-nome">${App.escapeHtml(i.nome)}</div>
-            <div class="item-sub">${App.bolinhaCor(i.cor)} ${App.escapeHtml(i.tamanho)} · ${App.escapeHtml(i.cor)} · <span class="mono">${App.escapeHtml(i.sku)}</span></div>
+            <div class="item-sub">${i.avulso
+              ? `<span class="tag-avulso">Avulso</span> sem cadastro${i.categoria ? ' · ' + App.escapeHtml(i.categoria) : ''}`
+              : `${App.bolinhaCor(i.cor)} ${App.escapeHtml(i.tamanho)} · ${App.escapeHtml(i.cor)} · <span class="mono">${App.escapeHtml(i.sku)}</span>`}</div>
             ${p.promocao ? `<div class="item-promo"><i data-lucide="badge-percent"></i>${App.escapeHtml(p.promocao.nome)}</div>` : ''}
             ${p.gratis ? `<div class="item-promo">${p.gratis} grátis — ${App.escapeHtml(p.promocaoLeve.nome)}</div>` : ''}
           </td>
@@ -1203,6 +1299,7 @@ App.aoIniciar(async () => {
       case 'F2': abrirConsulta(inputBusca.value.trim()); return true;
       case 'F3': inputQtd.focus(); inputQtd.select(); return true;
       case 'F4': focarNoPainel($('cliente')); return true;
+      case 'F6': abrirAvulso(); return true;
       case 'F8': focarNoPainel(inputDesconto); return true;
       case 'Delete':
         if (!carrinho.length) return true;
@@ -1220,7 +1317,7 @@ App.aoIniciar(async () => {
     const alvo = e.target instanceof Element ? e.target : null;
     const emCampo = !!alvo && alvo.matches('input, select, textarea') && alvo !== inputBusca;
     if (e.key === 'Delete' && (emCampo || (e.target === inputBusca && inputBusca.value))) return; // Del apaga texto no campo
-    if (['F2', 'F3', 'F4', 'F8', 'F9', 'Delete'].includes(e.key) && executarTecla(e.key)) e.preventDefault();
+    if (['F2', 'F3', 'F4', 'F6', 'F8', 'F9', 'Delete'].includes(e.key) && executarTecla(e.key)) e.preventDefault();
   });
   document.querySelectorAll('[data-tecla]').forEach((b) => b.addEventListener('click', () => executarTecla(b.dataset.tecla)));
 
@@ -1284,7 +1381,7 @@ App.aoIniciar(async () => {
       const venda = await Data.registrarVenda({
         clienteId: clienteIdFinal,
         clienteNomeAvulso: clienteIdFinal ? '' : $('cliente-nome').value.trim(),
-        itens: carrinho.map((i) => ({ produtoId: i.produtoId, sku: i.sku, qtd: i.qtd })),
+        itens: itensParaDados(),
         desconto: t.desconto,
         pagamentos: todos,
         autorizacao,
@@ -1355,7 +1452,7 @@ App.aoIniciar(async () => {
       `*${loja.nome}*`,
       `Recibo da compra #${venda.numero} — ${App.formatarDataHora(venda.data)}`,
       '',
-      ...venda.itens.map((i) => `• ${i.qtd}× ${i.nome} (${i.tamanho}/${i.cor}) — ${m(i.preco * i.qtd)}`),
+      ...venda.itens.map((i) => `• ${i.qtd}× ${i.nome}${i.avulso ? '' : ` (${i.tamanho}/${i.cor})`} — ${m(i.preco * i.qtd)}`),
       '',
       venda.desconto ? `Desconto: -${m(venda.desconto)}` : '',
       `*Total: ${m(venda.total)}*`,
